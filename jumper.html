@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JUMPER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#08081a;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; font-family:'Press Start 2P',monospace; overflow:hidden;
+  }
+  #ui {
+    width:800px; display:flex; justify-content:space-between; align-items:center;
+    padding:8px 4px; font-size:10px;
+  }
+  #hearts { color:#ff4466; font-size:18px; letter-spacing:3px; }
+  #score  { color:#ffdd44; }
+  #level  { color:#44ffcc; }
+  #effbar {
+    width:800px; height:24px; display:flex; align-items:center; justify-content:center;
+    font-size:8px;
+  }
+  canvas { display:block; border:3px solid #223388; box-shadow:0 0 40px #1133cc55; }
+  #controls {
+    width:800px; display:flex; justify-content:center; gap:10px; margin-top:8px;
+  }
+  .btn {
+    background:#1a2a4a; border:2px solid #2244aa; color:#aaccff;
+    font-family:'Press Start 2P',monospace; font-size:8px;
+    padding:10px 16px; cursor:pointer; user-select:none;
+  }
+  .btn:active { background:#2244aa; }
+  #overlay {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    background:rgba(0,0,14,0.96); border:3px solid #44ffcc;
+    box-shadow:0 0 30px #44ffcc33; padding:36px 54px;
+    text-align:center; color:#fff; min-width:400px; z-index:10;
+  }
+  #overlay h1 { font-size:26px; color:#ffdd44; text-shadow:0 0 16px #ffdd44; margin-bottom:16px; }
+  #overlay p  { font-size:8px; line-height:2.4; color:#aaccff; margin-bottom:20px; }
+  #overlay button {
+    background:#ffdd44; color:#08081a; border:none;
+    font-family:'Press Start 2P',monospace; font-size:11px;
+    padding:12px 28px; cursor:pointer; box-shadow:4px 4px 0 #997700;
+  }
+  #overlay button:hover { transform:translate(-2px,-2px); box-shadow:6px 6px 0 #997700; }
+  .hidden { display:none !important; }
+  #update-banner {
+    display:none;
+    position:fixed; bottom:0; left:0; right:0;
+    background:#44ffcc; color:#08081a;
+    font-family:'Press Start 2P',monospace; font-size:9px;
+    padding:12px 16px;
+    text-align:center; z-index:100;
+    box-shadow:0 -4px 20px #44ffcc88;
+  }
+  #update-banner button {
+    background:#08081a; color:#44ffcc; border:2px solid #08081a;
+    font-family:'Press Start 2P',monospace; font-size:9px;
+    padding:8px 16px; margin-left:16px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="update-banner">
+  🆕 New version available!
+  <button onclick="doUpdate()">UPDATE NOW</button>
+</div>
+
+<div id="ui">
+  <div id="hearts">♥♥♥♥♥</div>
+  <div id="score">SCORE: 0</div>
+  <div id="level">LEVEL: 1</div>
+</div>
+<div id="effbar"></div>
+<canvas id="gc" width="800" height="420"></canvas>
+<div id="controls">
+  <button class="btn" id="bL">◀ LEFT</button>
+  <button class="btn" id="bJ">▲ JUMP</button>
+  <button class="btn" id="bR">RIGHT ▶</button>
+  <button class="btn" id="bP">⏸ PAUSE</button>
+</div>
+
+<div id="overlay">
+  <h1>JUMPER</h1>
+  <p>
+    ♥ 5 hearts — lose one touching enemies<br>
+    ★ Jump ON enemies to squash them<br>
+    ? Hit blocks from BELOW for power-ups<br>
+    🌵 Jump over spiked obstacles<br><br>
+    Arrow Keys / WASD / Space to play
+  </p>
+  <button id="startBtn">▶ START</button>
+  <p style="margin-top:16px;margin-bottom:0;font-size:7px;color:#334455;letter-spacing:2px">v1.7</p>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════
+const W = 800, H = 420;
+const GROUND = H - 60;   // y of the ground surface
+const GRAV   = 0.55;
+const BASE_J = -13;
+const BASE_S = 3.5;
+
+const cv = document.getElementById('gc');
+const ct = cv.getContext('2d');
+
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let state  = 'menu';
+let score  = 0;
+let level  = 1;
+let hearts = 5;
+let frame  = 0;
+
+let effect    = null;   // kept for legacy ghost/inv checks — replaced below
+let effects   = [];     // stacking effects array: { t, endsAt, label, col }
+let invTimer  = 0;      // ms timestamp until invincibility ends (after hurt)
+
+let particles = [];
+let floaters  = [];
+let platforms = [];
+let obstacles = [];
+let blocks    = [];
+let monsters  = [];
+
+let spawnO = 0, spawnM = 0, spawnB = 0, spawnP = 0, scoreT = 0;
+
+const keys = {};
+
+// player object
+const P = {
+  x:80, y:0, w:32, h:40,
+  vx:0, vy:0,
+  onGround:false,
+  dir:1,
+  af:0, at:0,
+  jc:0, maxJ:1
+};
+
+// ═══════════════════════════════════════════
+//  REWARDS
+// ═══════════════════════════════════════════
+const REWARDS = [
+  // GOOD
+  { t:'speed',       label:'SPEED BOOST!',   col:'#ffdd44' },
+  { t:'double_jump', label:'DOUBLE JUMP!',   col:'#44ffcc' },
+  { t:'triple_jump', label:'TRIPLE JUMP!',   col:'#aaffaa' },
+  { t:'invincible',  label:'STAR POWER!',    col:'#ff88ff' },
+  { t:'score2',      label:'SCORE x2!',      col:'#ffaa00' },
+  { t:'score3',      label:'SCORE x3!',      col:'#ff66ff' },
+  { t:'heal1',       label:'+1 HEART!',      col:'#ff4466' },
+  { t:'healfull',    label:'FULL HEAL!',      col:'#ff88bb' },
+  { t:'slow',        label:'SLOW WORLD!',    col:'#66aaff' },
+  { t:'spring',      label:'SUPER SPRING!',  col:'#44ffaa' },
+  { t:'tiny',        label:'MINI MODE!',     col:'#88ffdd' },
+  { t:'ghost',       label:'GHOST MODE!',    col:'#ccccff' },
+  { t:'magnet',      label:'SCORE MAGNET!',  col:'#ffcc44' },
+  // BAD
+  { t:'lvdown1',     label:'LEVEL -1!',      col:'#ff5522' },
+  { t:'lvdown3',     label:'LEVEL -3!',      col:'#aa1100' },
+  { t:'hurt1',       label:'-1 HEART!',      col:'#cc2244' },
+  { t:'hurt2',       label:'-2 HEARTS!',     col:'#aa0022' },
+  { t:'halfScore',   label:'SCORE HALVED!',  col:'#ff3300' },
+  { t:'reverse',     label:'CONTROLS FLIP!', col:'#ff4488' },
+  { t:'turbo',       label:'TURBO WORLD!',   col:'#ff6600' },
+  { t:'tinyjump',    label:'MICRO JUMP!',    col:'#aa4422' },
+  { t:'nojump',      label:'NO JUMPING!',    col:'#883300' },
+  { t:'ice',         label:'ICY FLOORS!',    col:'#aaddff' },
+  { t:'drunk',       label:'DRUNK MODE!',    col:'#cc44ff' },
+  { t:'blind',       label:'LIGHTS OUT!',    col:'#221133' },
+  { t:'giant',       label:'GIANT MODE!',    col:'#ff8844' },
+];
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+function startGame() {
+  score=0; level=1; hearts=5; frame=0;
+  effect=null; effects=[]; invTimer=0;
+  particles=[]; floaters=[];
+  platforms=[]; obstacles=[]; blocks=[]; monsters=[];
+  spawnO=0; spawnM=0; spawnB=0; spawnP=0; scoreT=0;
+
+  // Reset player
+  P.x=80; P.y=GROUND-P.h;
+  P.vx=0; P.vy=0;
+  P.onGround=true; P.dir=1;
+  P.af=0; P.at=0; P.jc=0; P.maxJ=1;
+  P.w=32; P.h=40;
+
+  // Starting platforms
+  platforms.push({x:180,y:GROUND-80, w:100,h:14});
+  platforms.push({x:380,y:GROUND-140,w:100,h:14});
+  platforms.push({x:580,y:GROUND-80, w:100,h:14});
+
+  // Starting blocks spread across the screen
+  blocks.push({x:160,  y:GROUND-170, w:36,h:36, hit:false});
+  blocks.push({x:350,  y:GROUND-190, w:36,h:36, hit:false});
+  blocks.push({x:560,  y:GROUND-155, w:36,h:36, hit:false});
+  blocks.push({x:700,  y:GROUND-175, w:36,h:36, hit:false});
+
+  state='playing';
+  refreshUI();
+}
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function hasEffect(t) { return effects.some(e => e.t === t); }
+
+function worldSpeed() {
+  let s = BASE_S + level * 0.3;
+  if (hasEffect('speed')) s *= 1.8;
+  if (hasEffect('slow'))  s *= 0.45;
+  if (hasEffect('turbo')) s *= 2.2;
+  return s;
+}
+function playerSpeed() {
+  let s = BASE_S + level * 0.25;
+  if (hasEffect('speed')) s *= 1.8;
+  if (hasEffect('slow'))  s *= 0.45;
+  return s;
+}
+function jumpPower() {
+  if (hasEffect('nojump'))   return 0;
+  if (hasEffect('tinyjump')) return BASE_J * 0.45;
+  if (hasEffect('spring'))   return BASE_J * 1.65;
+  return BASE_J;
+}
+function scoreMult() {
+  let m = 1;
+  if (hasEffect('score2')) m *= 2;
+  if (hasEffect('score3')) m *= 3;
+  if (hasEffect('magnet')) m *= 2;
+  return m;
+}
+function overlap(a, b, shrink) {
+  const s = shrink||0;
+  return a.x+s < b.x+b.w && a.x+a.w-s > b.x
+      && a.y+s < b.y+b.h && a.y+a.h-s > b.y;
+}
+function burst(x, y, col, n) {
+  for (let i=0;i<n;i++) {
+    const a=Math.random()*Math.PI*2, sp=2+Math.random()*4;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,
+      life:40,ml:40, col, sz:3+Math.random()*3});
+  }
+}
+function floatText(x, y, txt, col) {
+  floaters.push({x,y,txt,col,life:70,vy:-1.1});
+}
+
+// ═══════════════════════════════════════════
+//  SPAWNING
+// ═══════════════════════════════════════════
+function spawnThings() {
+  const oi = Math.max(55, 120 - level*8);
+  const mi = Math.max(85, 160 - level*10);
+
+  spawnO++;
+  if (spawnO >= oi) {
+    if (Math.random() < 0.75) {
+      const h = 26+Math.floor(Math.random()*20);
+      obstacles.push({x:W+30, y:GROUND-h, w:24, h});
+    }
+    spawnO = 0;
+  }
+
+  spawnM++;
+  if (spawnM >= mi) {
+    if (Math.random() < 0.65) {
+      const types = ['goomba','spike','hopper'];
+      const t = types[Math.floor(Math.random()*types.length)];
+      monsters.push({
+        x:W+30, y:GROUND-28, w:30,h:28,
+        vx:0, vy:0, type:t,
+        af:0, at:0,
+        dead:false, dt:0,
+        onGround:true,
+        jt: t==='hopper' ? 80 : 9999
+      });
+    }
+    spawnM = 0;
+  }
+
+  spawnB++;
+  if (spawnB >= 180) {
+    blocks.push({x:W+60, y:GROUND-140-Math.random()*80, w:36,h:36, hit:false});
+    spawnB = 0;
+  }
+
+  spawnP++;
+  if (spawnP >= 170) {
+    platforms.push({x:W+50, y:GROUND-70-Math.random()*110, w:70+Math.random()*60, h:14});
+    spawnP = 0;
+  }
+}
+
+// ═══════════════════════════════════════════
+//  UPDATE PLAYER
+// ═══════════════════════════════════════════
+function updatePlayer() {
+  const spd = playerSpeed();
+  const rev = hasEffect('reverse');
+
+  const wantLeft  = !!(keys['ArrowLeft']  || keys['a'] || keys['kL']);
+  const wantRight = !!(keys['ArrowRight'] || keys['d'] || keys['kR']);
+  const goLeft  = rev ? wantRight : wantLeft;
+  const goRight = rev ? wantLeft  : wantRight;
+
+  if (goLeft)       { P.vx = -spd; P.dir = -1; }
+  else if (goRight) { P.vx =  spd; P.dir =  1; }
+  else {
+    P.vx *= hasEffect('ice') ? 0.97 : 0.72;
+  }
+
+  if (hasEffect('drunk')) P.vx += Math.sin(frame * 0.18) * 1.6;
+
+  P.vy += GRAV;
+  P.x  += P.vx;
+  P.y  += P.vy;
+
+  // clamp x
+  if (P.x < 0) P.x = 0;
+  if (P.x + P.w > W) P.x = W - P.w;
+
+  P.onGround = false;
+
+  // ground collision
+  if (P.y + P.h >= GROUND) {
+    P.y = GROUND - P.h;
+    P.vy = 0;
+    P.onGround = true;
+    P.jc = 0;
+  }
+
+  // platform collisions
+  for (const pl of platforms) {
+    if (P.vy >= 0
+     && P.x + P.w > pl.x + 3
+     && P.x < pl.x + pl.w - 3
+     && P.y + P.h >= pl.y
+     && P.y + P.h <= pl.y + pl.h + 12) {
+      P.y = pl.y - P.h;
+      P.vy = 0;
+      P.onGround = true;
+      P.jc = 0;
+    }
+  }
+
+  // animate
+  P.at++;
+  if (P.at > 8) { P.af = (P.af + 1) % 4; P.at = 0; }
+}
+
+// ═══════════════════════════════════════════
+//  UPDATE WORLD
+// ═══════════════════════════════════════════
+function updateWorld() {
+  const ws = worldSpeed();
+
+  platforms  = platforms.filter(p => p.x + p.w > -10);
+  obstacles  = obstacles.filter(o => o.x + o.w > -10);
+  blocks     = blocks.filter(b => b.x + b.w > -10);
+  monsters   = monsters.filter(m => m.x + m.w > -20 && !(m.dead && m.dt <= 0));
+
+  platforms.forEach(p => p.x -= ws * 0.5);
+  obstacles.forEach(o => o.x -= ws);
+  blocks.forEach(b    => b.x -= ws * 0.85);
+
+  monsters.forEach(m => {
+    if (m.dead) { m.dt--; m.y -= 1.5; return; }
+    m.vx = -(ws * 0.65);
+    if (m.type === 'hopper') {
+      m.jt--;
+      if (m.jt <= 0 && m.onGround) { m.vy = -10; m.jt = 60 + Math.random()*60; }
+    }
+    m.vy += GRAV;
+    m.x  += m.vx;
+    m.y  += m.vy;
+    m.onGround = false;
+    if (m.y + m.h >= GROUND) { m.y = GROUND - m.h; m.vy = 0; m.onGround = true; }
+    m.at++; if (m.at > 10) { m.af = (m.af+1)%2; m.at = 0; }
+  });
+
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => { p.x+=p.vx; p.y+=p.vy; p.vy+=0.2; p.life--; });
+  floaters  = floaters.filter(f => f.life > 0);
+  floaters.forEach(f => { f.y += f.vy; f.life--; });
+}
+
+// ═══════════════════════════════════════════
+//  COLLISIONS
+// ═══════════════════════════════════════════
+function checkCollisions() {
+  const now   = Date.now();
+  const inv   = now < invTimer || hasEffect('invincible');
+  const ghost = hasEffect('ghost');
+
+  // reward blocks — hit from BELOW
+  for (const b of blocks) {
+    if (b.hit) continue;
+    if (P.vy < 0
+     && P.x + P.w > b.x + 4
+     && P.x       < b.x + b.w - 4
+     && P.y <= b.y + b.h
+     && P.y >= b.y - 6) {
+      b.hit = true;
+      triggerReward(b.x + b.w/2, b.y);
+      P.vy = 4; // bounce down
+    }
+  }
+
+  // obstacles
+  if (!ghost) {
+    for (const o of obstacles) {
+      if (overlap(P, o, 5) && !inv) { hurtPlayer(o.x+o.w/2, o.y); break; }
+    }
+  }
+
+  // monsters
+  for (const m of monsters) {
+    if (m.dead) continue;
+    if (!overlap(P, m, 3)) continue;
+    const stomped = P.vy > 0 && (P.y + P.h) - m.y < 16;
+    if (stomped) {
+      killMonster(m);
+      P.vy = -9;
+    } else if (!inv && !ghost) {
+      hurtPlayer(m.x + m.w/2, m.y);
+    }
+  }
+}
+
+function killMonster(m) {
+  m.dead = true; m.dt = 28;
+  const pts = 100 * scoreMult();
+  score += pts;
+  burst(m.x+m.w/2, m.y+m.h/2, '#ff4466', 10);
+  floatText(m.x+m.w/2, m.y, '+'+pts, '#ffdd44');
+  refreshUI();
+}
+
+function hurtPlayer(ex, ey) {
+  const now = Date.now();
+  if (now < invTimer) return;
+  hearts--;
+  invTimer = now + 1600;
+  burst(ex, ey, '#ff4466', 12);
+  floatText(ex, ey, '-1 ♥', '#ff4466');
+  if (hearts <= 0) { hearts = 0; endGame(); }
+  refreshUI();
+}
+
+// ═══════════════════════════════════════════
+//  REWARDS
+// ═══════════════════════════════════════════
+function triggerReward(cx, cy) {
+  const now = Date.now();
+  const good = REWARDS.filter(r => ['speed','double_jump','triple_jump','invincible','score2','score3','heal1','healfull','slow','spring','tiny','ghost','magnet'].includes(r.t));
+  const bad  = REWARDS.filter(r => !['speed','double_jump','triple_jump','invincible','score2','score3','heal1','healfull','slow','spring','tiny','ghost','magnet'].includes(r.t));
+  const pool = Math.random() < 0.75 ? good : bad;
+  const r = pool[Math.floor(Math.random() * pool.length)];
+
+  burst(cx, cy, r.col, 18);
+  floatText(cx, cy - 20, r.label, r.col);
+
+  // instant effects — no stacking needed
+  switch (r.t) {
+    case 'heal1':     hearts = Math.min(5, hearts+1); refreshUI(); return;
+    case 'healfull':  hearts = 5; refreshUI(); return;
+    case 'hurt1':     hurtPlayer(cx, cy); return;
+    case 'hurt2':     hurtPlayer(cx, cy); hurtPlayer(cx, cy); return;
+    case 'halfScore': score = Math.floor(score/2); refreshUI(); return;
+    case 'lvdown1':   level = Math.max(1, level-1); floatText(cx,cy-40,'LEVEL -1!','#ff5522'); refreshUI(); return;
+    case 'lvdown3':   level = Math.max(1, level-3); floatText(cx,cy-40,'LEVEL -3!','#aa1100'); refreshUI(); return;
+  }
+
+  // timed effects — push onto stack, extending if same type already active
+  const existing = effects.find(e => e.t === r.t);
+  if (existing) {
+    // extend the timer by 30s on top of remaining time
+    existing.endsAt = Math.max(existing.endsAt, now) + 30000;
+  } else {
+    effects.push({ t: r.t, endsAt: now + 30000, label: r.label, col: r.col });
+    // apply one-time side effects on first add
+    if (r.t === 'invincible')  invTimer = now + 30000;
+    if (r.t === 'double_jump') P.maxJ = Math.max(P.maxJ, 2);
+    if (r.t === 'triple_jump') P.maxJ = Math.max(P.maxJ, 3);
+    if (r.t === 'nojump')      P.maxJ = 0;
+    if (r.t === 'tiny')        { P.w=16; P.h=22; P.y+=18; }
+    if (r.t === 'giant')       { P.w=52; P.h=60; P.y-=20; }
+  }
+
+  refreshEffBar();
+}
+
+function tickEffect() {
+  const now = Date.now();
+  const expired = effects.filter(e => now >= e.endsAt);
+  for (const e of expired) {
+    if (e.t === 'invincible') invTimer = 0;
+    if (e.t === 'double_jump' && !hasEffect('triple_jump')) P.maxJ = 1;
+    if (e.t === 'triple_jump') P.maxJ = hasEffect('double_jump') ? 2 : 1;
+    if (e.t === 'nojump')     P.maxJ = 1;
+    if (e.t === 'tiny' && !effects.some(x => x !== e && x.t === 'tiny'))  { P.w=32; P.h=40; }
+    if (e.t === 'giant' && !effects.some(x => x !== e && x.t === 'giant')){ P.w=32; P.h=40; }
+  }
+  effects = effects.filter(e => now < e.endsAt);
+  if (expired.length) refreshEffBar();
+}
+
+// ═══════════════════════════════════════════
+//  SCORE TICK
+// ═══════════════════════════════════════════
+function tickScore() {
+  scoreT++;
+  if (scoreT < 30) return;
+  scoreT = 0;
+  score += scoreMult();
+  if (score > 0 && score % 300 === 0) {
+    level++;
+    floatText(W/2, H/2 - 20, 'LEVEL UP!', '#44ffcc');
+  }
+  refreshUI();
+}
+
+// ═══════════════════════════════════════════
+//  GAME OVER
+// ═══════════════════════════════════════════
+function endGame() {
+  state = 'over';
+  const ov = document.getElementById('overlay');
+  ov.innerHTML = `
+    <h1 style="color:#ff4466;text-shadow:0 0 20px #ff4466">GAME OVER</h1>
+    <p style="font-size:11px;color:#ffdd44;line-height:2.2">
+      SCORE: ${score}<br>LEVEL: ${level}
+    </p>
+    <button id="startBtn">PLAY AGAIN</button>`;
+  ov.classList.remove('hidden');
+  document.getElementById('startBtn').addEventListener('click', () => {
+    ov.classList.add('hidden');
+    startGame();
+  });
+}
+
+// ═══════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════
+function refreshUI() {
+  document.getElementById('hearts').textContent = '♥'.repeat(hearts) + '♡'.repeat(5-hearts);
+  document.getElementById('score').textContent  = 'SCORE: ' + score;
+  document.getElementById('level').textContent  = 'LEVEL: ' + level;
+}
+function refreshEffBar() {
+  const d = document.getElementById('effbar');
+  if (!effects.length) { d.textContent = ''; d.style.textShadow = ''; return; }
+  // Show all active effects as a scrolling line
+  d.style.color = '#fff';
+  d.style.textShadow = 'none';
+  d.style.fontSize = '7px';
+  d.innerHTML = effects.map(e => {
+    const rem = Math.max(0, Math.ceil((e.endsAt - Date.now())/1000));
+    return `<span style="color:${e.col};text-shadow:0 0 6px ${e.col};margin:0 6px">${e.label} [${rem}s]</span>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  DRAW
+// ═══════════════════════════════════════════
+function draw() {
+  // sky
+  const sky = ct.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#050515');
+  sky.addColorStop(1,'#091238');
+  ct.fillStyle = sky;
+  ct.fillRect(0,0,W,H);
+
+  // stars
+  ct.fillStyle = '#ffffff15';
+  for (let i=0;i<70;i++) {
+    const sx = (i*131.3 + frame*0.25) % W;
+    const sy = (i*97.7) % (GROUND-10);
+    ct.fillRect(sx, sy, i%7===0?2:1, i%7===0?2:1);
+  }
+
+  // ground
+  ct.fillStyle = '#142d1e'; ct.fillRect(0, GROUND, W, H-GROUND);
+  ct.fillStyle = '#1e5030'; ct.fillRect(0, GROUND, W, 8);
+  ct.fillStyle = '#2a6e42';
+  const goff = ((frame * worldSpeed() * 0.4) % 40);
+  for (let x = 40 - goff; x < W; x += 40) ct.fillRect(x, GROUND, 20, 4);
+
+  drawPlatforms();
+  drawObstacles();
+  drawBlocks();
+  drawMonsters();
+  drawPlayer();
+  drawParticles();
+  drawFloaters();
+  drawHearts();
+
+  // blind overlay
+  if (state==='playing' && hasEffect('blind')) {
+    ct.fillStyle = 'rgba(0,0,0,0.93)';
+    ct.fillRect(0,0,W,H);
+    const g = ct.createRadialGradient(P.x+P.w/2, P.y+P.h/2, 8, P.x+P.w/2, P.y+P.h/2, 72);
+    g.addColorStop(0,'rgba(0,0,0,0)');
+    g.addColorStop(1,'rgba(0,0,0,0.93)');
+    ct.fillStyle = g;
+    ct.fillRect(0,0,W,H);
+  }
+  if (state==='playing' && hasEffect('drunk')) {
+    ct.fillStyle = `rgba(160,0,255,${0.07+Math.sin(frame*0.1)*0.03})`;
+    ct.fillRect(0,0,W,H);
+  }
+  if (state==='playing' && hasEffect('ice')) {
+    ct.fillStyle = 'rgba(140,210,255,0.07)';
+    ct.fillRect(0,0,W,H);
+  }
+}
+
+function drawPlatforms() {
+  platforms.forEach(p => {
+    ct.fillStyle = '#1e4a6e'; ct.fillRect(p.x, p.y, p.w, p.h);
+    ct.fillStyle = '#3a7aaa'; ct.fillRect(p.x, p.y, p.w, 4);
+    ct.fillStyle = '#112a40'; ct.fillRect(p.x, p.y+p.h-4, p.w, 4);
+  });
+}
+
+function drawObstacles() {
+  obstacles.forEach(o => {
+    ct.fillStyle = '#1e661e'; ct.fillRect(o.x+6, o.y, o.w-12, o.h);
+    ct.fillRect(o.x, o.y+8, o.w, 8);
+    ct.fillStyle = '#2d992d'; ct.fillRect(o.x+7, o.y, o.w-14, 4);
+    ct.fillStyle = '#ff6622';
+    for (let i=0;i<3;i++) {
+      ct.beginPath();
+      ct.moveTo(o.x+6+i*7, o.y);
+      ct.lineTo(o.x+9.5+i*7, o.y-8);
+      ct.lineTo(o.x+13+i*7, o.y);
+      ct.fill();
+    }
+  });
+}
+
+function drawBlocks() {
+  const pulse = Math.sin(frame * 0.12) * 0.25 + 0.75;
+  blocks.forEach(b => {
+    if (b.hit) {
+      ct.fillStyle = '#333355'; ct.fillRect(b.x, b.y, b.w, b.h);
+      ct.strokeStyle = '#555577'; ct.lineWidth = 2; ct.strokeRect(b.x, b.y, b.w, b.h);
+      return;
+    }
+    ct.fillStyle = `rgba(255,190,0,${pulse})`; ct.fillRect(b.x, b.y, b.w, b.h);
+    ct.fillStyle = '#ffe888'; ct.fillRect(b.x+3, b.y+3, b.w-6, 6);
+    ct.fillStyle = '#bb7700'; ct.fillRect(b.x+3, b.y+b.h-5, b.w-6, 2);
+    ct.strokeStyle = '#ffaa00'; ct.lineWidth = 3; ct.strokeRect(b.x, b.y, b.w, b.h);
+    ct.fillStyle = '#994400';
+    ct.font = 'bold 16px "Press Start 2P"';
+    ct.textAlign = 'center'; ct.textBaseline = 'middle';
+    ct.fillText('?', b.x+b.w/2, b.y+b.h/2+1);
+    ct.beginPath();
+    ct.arc(b.x+b.w/2, b.y+b.h/2, 22*pulse, 0, Math.PI*2);
+    ct.strokeStyle = `rgba(255,200,0,${0.15*pulse})`; ct.lineWidth = 5; ct.stroke();
+  });
+}
+
+function drawMonsters() {
+  monsters.forEach(m => {
+    ct.save();
+    ct.globalAlpha = m.dead ? Math.max(0, m.dt/28) : 1;
+    if      (m.type==='goomba') drawGoomba(m);
+    else if (m.type==='spike')  drawSpike(m);
+    else                        drawHopper(m);
+    ct.restore();
+  });
+}
+
+function drawGoomba(m) {
+  ct.fillStyle='#993300'; ct.fillRect(m.x+2, m.y+9, m.w-4, m.h-9);
+  ct.fillStyle='#cc5511'; ct.fillRect(m.x, m.y, m.w, 16);
+  ct.fillStyle='#fff';    ct.fillRect(m.x+3,m.y+3,8,7); ct.fillRect(m.x+m.w-11,m.y+3,8,7);
+  ct.fillStyle='#000';    ct.fillRect(m.x+5,m.y+5,4,4); ct.fillRect(m.x+m.w-9,m.y+5,4,4);
+  ct.fillStyle='#110000'; ct.fillRect(m.x+2,m.y+1,9,3); ct.fillRect(m.x+m.w-11,m.y+1,9,3);
+  ct.fillStyle='#771100';
+  if (m.af) { ct.fillRect(m.x,m.y+m.h-6,10,6); ct.fillRect(m.x+m.w-12,m.y+m.h-10,10,10); }
+  else      { ct.fillRect(m.x,m.y+m.h-10,10,10); ct.fillRect(m.x+m.w-12,m.y+m.h-6,10,6); }
+}
+
+function drawSpike(m) {
+  ct.fillStyle='#333377'; ct.fillRect(m.x+2,m.y+10,m.w-4,m.h-10);
+  ct.fillStyle='#5555aa'; ct.fillRect(m.x+4,m.y+12,m.w-8,m.h-14);
+  ct.fillStyle='#7777cc'; ct.fillRect(m.x+2,m.y,m.w-4,14);
+  ct.fillStyle='#ffaaaa';
+  for (let i=0;i<3;i++) {
+    ct.beginPath(); ct.moveTo(m.x+4+i*9,m.y); ct.lineTo(m.x+8+i*9,m.y-9); ct.lineTo(m.x+12+i*9,m.y); ct.fill();
+  }
+  ct.fillStyle='#ff3333'; ct.fillRect(m.x+3,m.y+3,6,6); ct.fillRect(m.x+m.w-9,m.y+3,6,6);
+  ct.fillStyle='#ffff00'; ct.fillRect(m.x+4,m.y+4,3,3); ct.fillRect(m.x+m.w-8,m.y+4,3,3);
+}
+
+function drawHopper(m) {
+  ct.fillStyle='#229933'; ct.fillRect(m.x+2,m.y+8,m.w-4,m.h-8);
+  ct.fillStyle='#33bb44'; ct.fillRect(m.x,m.y+2,m.w,14);
+  ct.fillStyle='#ffff88'; ct.fillRect(m.x-2,m.y,10,10); ct.fillRect(m.x+m.w-8,m.y,10,10);
+  ct.fillStyle='#000';    ct.fillRect(m.x,m.y+1,6,6); ct.fillRect(m.x+m.w-6,m.y+1,6,6);
+  ct.fillStyle='#33bb44';
+  if (m.af) { ct.fillRect(m.x-4,m.y+m.h-8,10,8); ct.fillRect(m.x+m.w-6,m.y+m.h-8,10,8); }
+  else      { ct.fillRect(m.x-2,m.y+m.h-12,8,12); ct.fillRect(m.x+m.w-6,m.y+m.h-12,8,12); }
+}
+
+function drawPlayer() {
+  const now = Date.now();
+  const blink = now < invTimer && effect?.t !== 'invincible' && Math.floor(frame/4)%2===0;
+
+  ct.save();
+  if (blink) ct.globalAlpha = 0.25;
+
+  // flip for direction
+  if (P.dir < 0) {
+    ct.translate(W, 0);
+    ct.scale(-1, 1);
+  }
+  const px = P.dir < 0 ? W - P.x - P.w : P.x;
+  const py = P.y;
+  const pw = P.w, ph = P.h;
+
+  const rainbow = `hsl(${frame*9%360},100%,65%)`;
+  const isInv   = hasEffect('invincible');
+
+  // body
+  ct.fillStyle = isInv ? rainbow : '#3377ff';
+  ct.fillRect(px+4, py+Math.floor(ph*0.4), pw-8, Math.floor(ph*0.6));
+  ct.fillStyle = isInv ? `hsl(${(frame*9+180)%360},100%,45%)` : '#1144bb';
+  ct.fillRect(px+5, py+Math.floor(ph*0.45), pw-10, Math.floor(ph*0.3));
+
+  // head
+  ct.fillStyle = '#ffcc88';
+  ct.fillRect(px+2, py, pw-4, Math.floor(ph*0.45));
+
+  // hair
+  ct.fillStyle = '#331100';
+  ct.fillRect(px+2, py, pw-4, 6);
+  ct.fillRect(px+2, py, 4, 10);
+
+  // eyes
+  ct.fillStyle = '#000';
+  ct.fillRect(px+7, py+7, 4, 5);
+  ct.fillRect(px+Math.floor(pw*0.55), py+7, 4, 5);
+  ct.fillStyle = '#fff';
+  ct.fillRect(px+8, py+8, 2, 2);
+  ct.fillRect(px+Math.floor(pw*0.55)+1, py+8, 2, 2);
+
+  // cap
+  ct.fillStyle = '#ee1111';
+  ct.fillRect(px, py-2, pw, 6);
+  ct.fillRect(px+2, py-8, pw-6, 8);
+
+  // arms
+  ct.fillStyle = '#ffcc88';
+  ct.fillRect(px, py+Math.floor(ph*0.4), 6, 12);
+  ct.fillRect(px+pw-6, py+Math.floor(ph*0.4), 6, 12);
+
+  // legs
+  ct.fillStyle = '#222277';
+  const lg = P.onGround ? P.af : 0;
+  if (lg%4 < 2) {
+    ct.fillRect(px+4, py+ph-12, 10, 12);
+    ct.fillRect(px+pw-14, py+ph-8, 10, 8);
+  } else {
+    ct.fillRect(px+4, py+ph-8, 10, 8);
+    ct.fillRect(px+pw-14, py+ph-12, 10, 12);
+  }
+
+  // shoes
+  ct.fillStyle = '#660000';
+  ct.fillRect(px+2, py+ph-6, 13, 6);
+  ct.fillRect(px+pw-15, py+ph-6, 13, 6);
+
+  ct.restore();
+}
+
+function drawHearts() {
+  const full = '♥', empty = '♡';
+  ct.font = 'bold 22px Arial';
+  ct.textBaseline = 'top';
+  for (let i = 0; i < 5; i++) {
+    ct.fillStyle = i < hearts ? '#ff3355' : '#553344';
+    ct.fillText(i < hearts ? full : empty, 10 + i * 28, 8);
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ct.save();
+    ct.globalAlpha = p.life / p.ml;
+    ct.fillStyle = p.col;
+    ct.fillRect(p.x - p.sz/2, p.y - p.sz/2, p.sz, p.sz);
+    ct.restore();
+  });
+}
+
+function drawFloaters() {
+  floaters.forEach(f => {
+    ct.save();
+    ct.globalAlpha = Math.min(1, f.life/20);
+    ct.fillStyle = f.col;
+    ct.font = '8px "Press Start 2P"';
+    ct.textAlign = 'center';
+    ct.textBaseline = 'middle';
+    ct.fillText(f.txt, f.x, f.y);
+    ct.restore();
+  });
+}
+
+// ═══════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════
+function loop() {
+  if (state === 'playing') {
+    frame++;
+    spawnThings();
+    updatePlayer();
+    updateWorld();
+    checkCollisions();
+    tickEffect();
+    tickScore();
+    if (frame % 60 === 0 && effects.length) refreshEffBar();
+  }
+  draw();
+  if (state === 'paused') drawPauseOverlay();
+  requestAnimationFrame(loop);
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    state = 'paused';
+    document.getElementById('bP').textContent = '▶ RESUME';
+  } else if (state === 'paused') {
+    state = 'playing';
+    document.getElementById('bP').textContent = '⏸ PAUSE';
+  }
+}
+
+function drawPauseOverlay() {
+  ct.save();
+  ct.fillStyle = 'rgba(0,0,0,0.6)';
+  ct.fillRect(0,0,W,H);
+  ct.fillStyle = '#44ffcc';
+  ct.font = '24px "Press Start 2P"';
+  ct.textAlign = 'center';
+  ct.textBaseline = 'middle';
+  ct.fillText('PAUSED', W/2, H/2 - 16);
+  ct.font = '9px "Press Start 2P"';
+  ct.fillStyle = '#aaccff';
+  ct.fillText('press P or PAUSE to resume', W/2, H/2 + 20);
+  ct.restore();
+}
+
+// ═══════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+    if (state === 'playing' || state === 'paused') togglePause();
+    return;
+  }
+  if (state !== 'playing') return;
+  if (e.key==='ArrowUp' || e.key==='w' || e.key===' ') {
+    e.preventDefault();
+    doJump();
+  }
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+function doJump() {
+  if (P.jc < P.maxJ) { P.vy = jumpPower(); P.jc++; }
+}
+
+// touch / mouse buttons
+function bindBtn(id, keyName, isJump) {
+  const el = document.getElementById(id);
+  const down = () => { if (isJump) { if (state==='playing') doJump(); } else keys[keyName]=true; };
+  const up   = () => { keys[keyName] = false; };
+  el.addEventListener('mousedown',  down);
+  el.addEventListener('mouseup',    up);
+  el.addEventListener('mouseleave', up);
+  el.addEventListener('touchstart', e => { e.preventDefault(); down(); }, {passive:false});
+  el.addEventListener('touchend',   e => { e.preventDefault(); up();   }, {passive:false});
+}
+bindBtn('bL', 'kL', false);
+bindBtn('bR', 'kR', false);
+bindBtn('bJ', '',   true);
+document.getElementById('bP').addEventListener('click', () => {
+  if (state === 'playing' || state === 'paused') togglePause();
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  document.getElementById('overlay').classList.add('hidden');
+  startGame();
+});
+
+// ═══════════════════════════════════════════
+//  SERVICE WORKER — AUTO UPDATE
+// ═══════════════════════════════════════════
+const APP_VERSION = '1.7'; // ← bump this number each time you update the file
+
+let _swWaiting = null;
+
+function doUpdate() {
+  if (_swWaiting) {
+    _swWaiting.postMessage({ type: 'SKIP_WAITING' });
+  } else {
+    window.location.reload();
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  // Build the SW script as a Blob so it works from a local file with no server
+  const swCode = `
+    const CACHE = 'jumper-v${APP_VERSION.replace(/'/g,"\\'")}';
+    self.addEventListener('install', e => {
+      e.waitUntil(
+        caches.open(CACHE).then(c => c.addAll([location.pathname || '/']))
+      );
+    });
+    self.addEventListener('activate', e => {
+      e.waitUntil(
+        caches.keys().then(keys =>
+          Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+        ).then(() => self.clients.claim())
+      );
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(
+        caches.match(e.request).then(r => r || fetch(e.request))
+      );
+    });
+    self.addEventListener('message', e => {
+      if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+    });
+  `;
+
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swURL = URL.createObjectURL(blob);
+
+  navigator.serviceWorker.register(swURL).then(reg => {
+    // Check immediately and then every 30 seconds
+    reg.update();
+    setInterval(() => reg.update(), 30000);
+
+    reg.addEventListener('updatefound', () => {
+      const newSW = reg.installing;
+      newSW.addEventListener('statechange', () => {
+        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+          // A new version is waiting — show the banner
+          _swWaiting = newSW;
+          document.getElementById('update-banner').style.display = 'block';
+        }
+      });
+    });
+  }).catch(() => {
+    // SW not supported from file:// on some browsers — silently ignore
+  });
+
+  // When SW takes control after update, reload the page
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window.location.reload();
+  });
+}
+
+draw();
+loop();
+</script>
+</body>
+</html>

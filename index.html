@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MathBlast 🚀</title>
+  <meta name="theme-color" content="#0f0a1e"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="MathBlast"/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root{--bg:#0f0a1e;--surf:#1a1035;--surf2:#241848;--y:#f7c948;--r:#ff6b6b;--t:#4ecdc4;--p:#a855f7;--text:#f0eaff;--dim:#8b7aaa;}
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;overflow-x:hidden;}
+    .stars{position:fixed;inset:0;pointer-events:none;z-index:0;}
+    .star{position:absolute;background:#fff;border-radius:50%;animation:twinkle var(--d,3s) ease-in-out infinite var(--dl,0s);}
+    @keyframes twinkle{0%,100%{opacity:.2}50%{opacity:1}}
+    .orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.13;animation:drift var(--d,20s) ease-in-out infinite alternate;pointer-events:none;}
+    @keyframes drift{from{transform:translate(0,0)}to{transform:translate(var(--tx,40px),var(--ty,30px))}}
+    #app{position:relative;z-index:1;width:100%;max-width:480px;padding:20px;margin:auto;}
+    .screen{display:none;animation:fadeIn .35s ease;}
+    .screen.active{display:block;}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+    /* HOME */
+    .logo{text-align:center;margin-bottom:30px;}
+    .logo-icon{font-size:60px;display:block;margin-bottom:10px;animation:bob 3s ease-in-out infinite;}
+    @keyframes bob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-12px) rotate(5deg)}}
+    .logo h1{font-family:'Orbitron',monospace;font-size:40px;font-weight:900;background:linear-gradient(135deg,var(--y),var(--p));-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 18px rgba(247,201,72,.5));}
+    .logo p{color:var(--dim);font-size:14px;margin-top:6px;}
+    .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:18px;}
+    .mode-card{background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:15px;padding:18px 14px;cursor:pointer;transition:all .2s;text-align:center;position:relative;overflow:hidden;}
+    .mode-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .2s;border-radius:15px;}
+    .mode-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.2);}
+    .mode-card:hover::before{opacity:1;}
+    .mode-card.add::before{background:linear-gradient(135deg,rgba(78,205,196,.1),transparent);}
+    .mode-card.sub::before{background:linear-gradient(135deg,rgba(255,107,107,.1),transparent);}
+    .mode-card.mul::before{background:linear-gradient(135deg,rgba(247,201,72,.1),transparent);}
+    .mode-card.div::before{background:linear-gradient(135deg,rgba(168,85,247,.1),transparent);}
+    .mode-icon{font-size:30px;margin-bottom:6px;display:block;}
+    .mode-name{font-weight:600;font-size:13px;}
+    .mode-sym{font-family:'Orbitron',monospace;font-size:20px;font-weight:700;margin-bottom:3px;}
+    .mode-card.add .mode-sym{color:var(--t);}
+    .mode-card.sub .mode-sym{color:var(--r);}
+    .mode-card.mul .mode-sym{color:var(--y);}
+    .mode-card.div .mode-sym{color:var(--p);}
+    .diff-row{display:flex;gap:8px;margin-bottom:22px;}
+    .diff-btn{flex:1;background:var(--surf);border:1.5px solid rgba(255,255,255,.07);color:var(--dim);border-radius:10px;padding:9px 6px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;}
+    .diff-btn.active{background:var(--p);border-color:var(--p);color:#fff;box-shadow:0 0 14px rgba(168,85,247,.4);}
+    .hi{text-align:center;color:var(--dim);font-size:13px;}
+    .hi span{color:var(--y);font-weight:700;font-family:'Orbitron',monospace;}
+
+    /* GAME */
+    .game-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:5px;}
+    .pill{background:var(--surf);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:5px 11px;font-size:11px;font-weight:600;color:var(--dim);display:flex;align-items:center;gap:4px;}
+    .pill .v{font-family:'Orbitron',monospace;font-size:12px;color:var(--text);}
+    .pill.sc .v{color:var(--y);}
+    .pill.lv .v{color:var(--r);}
+    .pill.en{cursor:pointer;border-color:rgba(247,201,72,.3);transition:all .2s;}
+    .pill.en:hover{background:rgba(247,201,72,.1);border-color:var(--y);}
+    .pill.en .v{color:var(--y);}
+    .ebar-wrap{display:flex;align-items:center;gap:7px;margin-bottom:12px;}
+    .ebar-lbl{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--y);white-space:nowrap;}
+    .ebar-bg{flex:1;height:7px;background:var(--surf2);border-radius:999px;overflow:hidden;border:1px solid rgba(247,201,72,.12);}
+    .ebar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--y),#ffb347);box-shadow:0 0 7px rgba(247,201,72,.5);transition:width .35s cubic-bezier(.34,1.56,.64,1);}
+    .ebar-n{font-family:'Orbitron',monospace;font-size:11px;color:var(--y);min-width:26px;text-align:right;}
+    .qcard{background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:22px;padding:30px 22px;text-align:center;margin-bottom:16px;box-shadow:0 0 28px rgba(168,85,247,.25);}
+    .qlbl{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:12px;}
+    .qtext{font-family:'Orbitron',monospace;font-size:40px;font-weight:900;color:var(--text);line-height:1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
+    .qtext .op{color:var(--p);}
+    .qtext .eq{color:var(--dim);}
+    .qtext .blank{color:var(--y);border-bottom:3px solid var(--y);min-width:44px;display:inline-block;padding-bottom:2px;}
+    .choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+    .cbtn{background:var(--surf);border:2px solid rgba(255,255,255,.08);border-radius:15px;padding:17px 10px;font-family:'Orbitron',monospace;font-size:21px;font-weight:700;color:var(--text);cursor:pointer;transition:all .15s;}
+    .cbtn:hover:not(:disabled){transform:scale(1.03);border-color:rgba(255,255,255,.25);background:var(--surf2);}
+    .cbtn.ok{background:rgba(78,205,196,.15);border-color:var(--t);color:var(--t);box-shadow:0 0 18px rgba(78,205,196,.3);animation:pop .35s ease;}
+    .cbtn.no{background:rgba(255,107,107,.15);border-color:var(--r);color:var(--r);animation:shk .35s ease;}
+    @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.07)}100%{transform:scale(1)}}
+    @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+    .streak{display:none;text-align:center;margin-top:11px;font-size:13px;font-weight:600;color:var(--y);}
+    .streak.show{display:block;}
+    .streak span{font-family:'Orbitron',monospace;font-size:15px;}
+
+    /* SHOOTER */
+    .sh-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;}
+    .sh-title{font-family:'Orbitron',monospace;font-size:14px;font-weight:900;color:var(--y);}
+    .sh-ebar-bg{width:90px;height:9px;background:var(--surf2);border-radius:999px;overflow:hidden;border:1px solid rgba(247,201,72,.2);}
+    .sh-ebar-fill{height:100%;background:linear-gradient(90deg,var(--y),#ffb347);border-radius:999px;transition:width .3s ease;}
+    .sh-en-n{font-family:'Orbitron',monospace;font-size:12px;color:var(--y);min-width:30px;}
+    .back-btn{background:var(--surf2);border:1px solid rgba(255,255,255,.1);color:var(--dim);border-radius:8px;padding:6px 11px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap;}
+    #shooter-canvas{display:block;width:100%;border-radius:18px;border:1.5px solid rgba(255,255,255,.08);box-shadow:0 0 36px rgba(168,85,247,.18);touch-action:none;}
+    .fire-btn{display:block;width:100%;margin-top:12px;padding:16px;background:linear-gradient(135deg,#ff6b6b,#c0392b);color:#fff;border:none;border-radius:15px;font-family:'Orbitron',monospace;font-size:17px;font-weight:900;cursor:pointer;transition:all .15s;box-shadow:0 4px 18px rgba(255,107,107,.4);letter-spacing:1px;}
+    .fire-btn:hover:not(:disabled){transform:scale(1.02);box-shadow:0 6px 26px rgba(255,107,107,.6);}
+    .fire-btn:active:not(:disabled){transform:scale(.97);}
+    .fire-btn:disabled{opacity:.4;cursor:not-allowed;}
+    .fire-row{display:flex;gap:8px;margin-top:12px;}
+    .fire-row .fire-btn{flex:1;margin-top:0;}
+    .peace-btn{background:var(--surf2);border:2px solid rgba(255,255,255,.1);color:var(--text);border-radius:15px;padding:10px 14px;font-size:22px;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:70px;}
+    .peace-btn small{font-size:9px;font-weight:700;color:var(--dim);font-family:'DM Sans',sans-serif;letter-spacing:.5px;}
+    .peace-btn.active{background:rgba(78,205,196,.15);border-color:var(--t);box-shadow:0 0 14px rgba(78,205,196,.3);}
+    .peace-btn.active small{color:var(--t);}
+    .fire-btn small{display:block;font-size:10px;opacity:.7;margin-top:2px;font-family:'DM Sans',sans-serif;font-weight:500;}
+    .sh-stats{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--dim);}
+    .sh-stats span{font-family:'Orbitron',monospace;color:var(--t);}
+
+    /* RESULT */
+    .rcard{background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:22px;padding:34px 26px;text-align:center;box-shadow:0 0 28px rgba(168,85,247,.25);}
+    .remoji{font-size:62px;margin-bottom:14px;display:block;animation:bounce 1s ease infinite;}
+    @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+    .rtitle{font-family:'Orbitron',monospace;font-size:26px;font-weight:900;margin-bottom:7px;background:linear-gradient(135deg,var(--y),var(--p));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .rsub{color:var(--dim);font-size:14px;margin-bottom:26px;}
+    .rstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:26px;}
+    .rstat{background:var(--surf2);border-radius:11px;padding:13px 7px;}
+    .rstat .lbl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
+    .rstat .num{font-family:'Orbitron',monospace;font-size:21px;font-weight:700;}
+    .rstat.sc .num{color:var(--y);}
+    .rstat.ac .num{color:var(--t);}
+    .rstat.st .num{color:var(--p);}
+    .newbest{background:linear-gradient(135deg,rgba(247,201,72,.15),rgba(168,85,247,.15));border:1px solid rgba(247,201,72,.3);border-radius:9px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--y);margin-bottom:18px;display:none;}
+    .newbest.show{display:block;}
+    .btn{display:block;width:100%;padding:15px;border-radius:13px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;border:none;transition:all .2s;}
+    .btn-p{background:linear-gradient(135deg,var(--p),#7c3aed);color:#fff;box-shadow:0 4px 18px rgba(168,85,247,.35);}
+    .btn-p:hover{transform:translateY(-2px);box-shadow:0 7px 26px rgba(168,85,247,.5);}
+    .btn-sh{background:linear-gradient(135deg,var(--y),#ff9f43);color:var(--bg);margin-top:9px;font-weight:900;}
+    .btn-sh:hover{transform:translateY(-2px);box-shadow:0 5px 22px rgba(247,201,72,.4);}
+    .btn-s{background:var(--surf2);color:var(--dim);margin-top:9px;}
+    .btn-s:hover{color:var(--text);}
+
+    /* Popups */
+    .egain{position:fixed;top:36%;left:50%;transform:translateX(-50%);font-family:'Orbitron',monospace;font-size:24px;font-weight:900;color:var(--y);text-shadow:0 0 18px var(--y);pointer-events:none;z-index:50;opacity:0;}
+    .egain.show{animation:floatup .85s ease forwards;}
+    @keyframes floatup{0%{opacity:0;transform:translateX(-50%) translateY(0) scale(.7)}30%{opacity:1;transform:translateX(-50%) translateY(-10px) scale(1.1)}100%{opacity:0;transform:translateX(-50%) translateY(-48px) scale(.9)}}
+    .combo{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);font-family:'Orbitron',monospace;font-size:54px;font-weight:900;pointer-events:none;z-index:100;opacity:0;text-shadow:0 0 38px currentColor;}
+    .combo.show{animation:cpop .75s cubic-bezier(.34,1.56,.64,1) forwards;}
+    @keyframes cpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}70%{opacity:1;transform:translate(-50%,-55%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.8)}}
+
+    /* Quiz gate */
+    .qgate-card{background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:22px;padding:28px 22px;box-shadow:0 0 28px rgba(168,85,247,.25);}
+    .qgate-icon{font-size:48px;text-align:center;margin-bottom:10px;}
+    .qgate-title{font-family:'Orbitron',monospace;font-size:20px;font-weight:900;text-align:center;color:var(--y);margin-bottom:8px;}
+    .qgate-sub{text-align:center;color:var(--dim);font-size:13px;line-height:1.5;margin-bottom:20px;}
+    .qgate-progress{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;background:var(--surf2);border-radius:14px;padding:14px;}
+    .qgate-prog-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;}
+    .qgate-prog-row>span:first-child{width:68px;color:var(--dim);}
+    .qgate-bar-bg{flex:1;height:7px;background:rgba(255,255,255,.07);border-radius:999px;overflow:hidden;}
+    .qgate-bar-fill{height:100%;border-radius:999px;transition:width .4s cubic-bezier(.34,1.56,.64,1);}
+    .qgate-bar-fill.easy{background:linear-gradient(90deg,var(--t),#44ff88);}
+    .qgate-bar-fill.med{background:linear-gradient(90deg,var(--y),#ffb347);}
+    .qgate-bar-fill.hard{background:linear-gradient(90deg,var(--r),#c0392b);}
+    .qgate-count{font-family:'Orbitron',monospace;font-size:11px;color:var(--text);min-width:28px;text-align:right;}
+    .qgate-qcard{background:var(--surf2);border-radius:16px;padding:20px 16px;text-align:center;margin-bottom:14px;}
+    .qgate-feedback{text-align:center;font-size:14px;font-weight:700;min-height:20px;margin-top:8px;}
+    .qgate-feedback.ok{color:var(--t);}
+    .qgate-feedback.no{color:var(--r);}
+
+    /* Mega invasion button */
+    .mega-btn{display:block;width:100%;margin-top:8px;padding:14px;background:linear-gradient(135deg,#a855f7,#6d28d9);color:#fff;border:none;border-radius:15px;font-family:'Orbitron',monospace;font-size:14px;font-weight:900;cursor:pointer;transition:all .15s;box-shadow:0 4px 18px rgba(168,85,247,.45);letter-spacing:1px;}
+    .mega-btn:hover:not(:disabled){transform:scale(1.02);box-shadow:0 6px 26px rgba(168,85,247,.65);}
+    .mega-btn:active:not(:disabled){transform:scale(.97);}
+    .mega-btn:disabled{opacity:.4;cursor:not-allowed;}
+    .mega-btn small{display:block;font-size:10px;opacity:.75;margin-top:2px;font-family:'DM Sans',sans-serif;font-weight:500;}
+    .mega-btn.active-invasion{background:linear-gradient(135deg,#ff6b6b,#a855f7);animation:invasion-pulse 0.5s ease infinite alternate;}
+    @keyframes invasion-pulse{from{box-shadow:0 4px 18px rgba(255,107,107,.5)}to{box-shadow:0 6px 32px rgba(168,85,247,.8)}}
+    /* Health bar */
+    .hp-wrap{display:flex;align-items:center;gap:7px;margin-bottom:8px;}
+    .hp-lbl{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--t);white-space:nowrap;}
+    .hp-bg{flex:1;height:7px;background:var(--surf2);border-radius:999px;overflow:hidden;border:1px solid rgba(78,205,196,.15);}
+    .hp-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#4ecdc4,#44ff88);box-shadow:0 0 7px rgba(78,205,196,.5);transition:width .3s ease,background .3s ease;}
+    .hp-fill.warn{background:linear-gradient(90deg,#f7c948,#ff9f43);box-shadow:0 0 7px rgba(247,201,72,.5);}
+    .hp-fill.crit{background:linear-gradient(90deg,#ff6b6b,#c0392b);box-shadow:0 0 7px rgba(255,107,107,.5);}
+    .hp-n{font-family:'Orbitron',monospace;font-size:11px;color:var(--t);min-width:34px;text-align:right;}
+    .ship-hit{position:fixed;inset:0;background:rgba(255,107,107,0.18);pointer-events:none;z-index:99;opacity:0;}
+    .ship-hit.flash{animation:hitflash .35s ease forwards;}
+    @keyframes hitflash{0%{opacity:1}100%{opacity:0}}
+    /* Home player bar */
+    .home-player-bar{display:flex;align-items:center;justify-content:space-between;background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:14px;padding:12px 14px;margin-bottom:16px;}
+    .home-player-info{display:flex;align-items:center;gap:10px;}
+    .home-player-avatar{font-size:28px;}
+    .home-player-name{font-weight:700;font-size:15px;color:var(--text);}
+    .home-player-stats{font-size:11px;color:var(--dim);margin-top:2px;}
+    .home-player-stats span{color:var(--y);font-family:'Orbitron',monospace;font-size:11px;}
+    .rename-btn{background:var(--surf2);border:1.5px solid rgba(255,255,255,.1);color:var(--dim);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;}
+    .rename-btn:hover{color:var(--text);border-color:var(--p);}
+    .rename-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease;}
+    .rename-inner{background:var(--surf);border:1.5px solid rgba(255,255,255,.1);border-radius:20px;padding:24px 22px;width:calc(100% - 60px);max-width:360px;box-shadow:0 0 40px rgba(168,85,247,.3);}
+    .rename-title{font-family:'Orbitron',monospace;font-size:16px;font-weight:900;color:var(--text);margin-bottom:14px;text-align:center;}
+
+    /* Player select */
+    .player-box{background:var(--surf);border:1.5px solid rgba(255,255,255,.07);border-radius:20px;padding:24px 20px;box-shadow:0 0 28px rgba(168,85,247,.2);}
+    .player-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;max-height:200px;overflow-y:auto;}
+    .player-entry{display:flex;align-items:center;justify-content:space-between;background:var(--surf2);border:1.5px solid rgba(255,255,255,.07);border-radius:12px;padding:11px 14px;cursor:pointer;transition:all .2s;}
+    .player-entry:hover{border-color:var(--p);background:rgba(168,85,247,.08);}
+    .player-entry .pname{font-weight:700;font-size:15px;color:var(--text);}
+    .player-entry .pstats{font-size:11px;color:var(--dim);margin-top:2px;}
+    .player-entry .pstats span{color:var(--y);font-family:'Orbitron',monospace;font-size:11px;}
+    .player-new{display:flex;flex-direction:column;gap:10px;}
+    .player-new-lbl{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--dim);text-align:center;}
+    .player-input{background:var(--surf2);border:1.5px solid rgba(255,255,255,.1);border-radius:12px;padding:13px 16px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;width:100%;outline:none;transition:border-color .2s;}
+    .player-input:focus{border-color:var(--p);box-shadow:0 0 12px rgba(168,85,247,.2);}
+    .player-input::placeholder{color:var(--dim);}
+    .current-player-tag{display:flex;align-items:center;justify-content:space-between;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.25);border-radius:999px;padding:5px 14px;margin-bottom:14px;font-size:12px;font-weight:600;color:var(--p);}
+    .current-player-tag button{background:none;border:none;color:var(--dim);cursor:pointer;font-size:13px;padding:0 0 0 8px;}
+
+    /* Install */
+    #ibanner{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--surf);border:1.5px solid rgba(247,201,72,.3);border-radius:15px;padding:13px 18px;display:flex;align-items:center;gap:11px;box-shadow:0 7px 28px rgba(0,0,0,.4);z-index:200;transition:transform .4s cubic-bezier(.34,1.56,.64,1);max-width:400px;width:calc(100% - 36px);}
+    #ibanner.show{transform:translateX(-50%) translateY(0);}
+    #ibanner .bt{flex:1;font-size:12px;}
+    #ibanner .bt strong{display:block;color:var(--text);font-size:13px;margin-bottom:1px;}
+    #ibanner .bt span{color:var(--dim);}
+    #iyes{background:var(--y);color:var(--bg);border:none;border-radius:7px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;}
+    #ino{background:none;border:none;color:var(--dim);cursor:pointer;font-size:17px;padding:3px;line-height:1;}
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<div class="orb" style="width:380px;height:380px;background:#a855f7;top:-90px;right:-90px;--d:25s;--tx:-55px;--ty:38px;z-index:0;"></div>
+<div class="orb" style="width:280px;height:280px;background:#4ecdc4;bottom:-70px;left:-70px;--d:20s;--tx:45px;--ty:-28px;z-index:0;"></div>
+<div class="orb" style="width:180px;height:180px;background:#f7c948;top:42%;left:32%;--d:18s;--tx:28px;--ty:-45px;z-index:0;"></div>
+
+<div id="app">
+
+  <!-- PLAYER SELECT -->
+  <div class="screen active" id="screen-player">
+    <div class="logo">
+      <span class="logo-icon">🚀</span>
+      <h1>MathBlast</h1>
+      <p>Who's playing?</p>
+    </div>
+    <div class="player-box">
+      <div class="player-list" id="player-list"></div>
+      <div class="player-new">
+        <input type="text" id="player-input" class="player-input" placeholder="Enter your name..." maxlength="16" autocomplete="off"/>
+        <button class="btn btn-p" id="player-go-btn">Play →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen" id="screen-home">
+    <div class="logo">
+      <span class="logo-icon">🚀</span>
+      <h1>MathBlast</h1>
+      <p>Train your brain at warp speed</p>
+    </div>
+    <div class="home-player-bar">
+      <div class="home-player-info">
+        <span class="home-player-avatar">👨‍🚀</span>
+        <div>
+          <div class="home-player-name" id="home-player-name">Player</div>
+          <div class="home-player-stats">⚡ <span id="home-energy">0</span> &nbsp;·&nbsp; 👾 <span id="home-kills">0</span></div>
+        </div>
+      </div>
+      <button class="rename-btn" id="rename-btn">✏️ Rename</button>
+    </div>
+    <!-- Rename modal -->
+    <div class="rename-modal" id="rename-modal" style="display:none;">
+      <div class="rename-inner">
+        <div class="rename-title">Change Username</div>
+        <input type="text" id="rename-input" class="player-input" placeholder="New name..." maxlength="16" autocomplete="off"/>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn btn-s" id="rename-cancel" style="flex:1;padding:11px;">Cancel</button>
+          <button class="btn btn-p" id="rename-save" style="flex:1;padding:11px;">Save</button>
+        </div>
+      </div>
+    </div>
+    <div class="mode-grid">
+      <div class="mode-card add" data-mode="add"><span class="mode-sym">+</span><span class="mode-icon">➕</span><span class="mode-name">Addition</span></div>
+      <div class="mode-card sub" data-mode="sub"><span class="mode-sym">−</span><span class="mode-icon">➖</span><span class="mode-name">Subtraction</span></div>
+      <div class="mode-card mul" data-mode="mul"><span class="mode-sym">×</span><span class="mode-icon">✖️</span><span class="mode-name">Multiplication</span></div>
+      <div class="mode-card div" data-mode="div"><span class="mode-sym">÷</span><span class="mode-icon">➗</span><span class="mode-name">Division</span></div>
+    </div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="easy">🌱 Easy</button>
+      <button class="diff-btn" data-diff="medium">⚡ Medium</button>
+      <button class="diff-btn" data-diff="hard">🔥 Hard</button>
+    </div>
+    <div class="hi">Best: <span id="best-display">0</span></div>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="screen-game">
+    <div class="current-player-tag" id="current-player-tag">
+      <span id="current-player-name">Player</span>
+      <button id="switch-player-btn" title="Switch player">⇄ Switch</button>
+    </div>
+    <div class="game-hdr">
+      <div class="pill sc">⚡ <span class="v" id="score-display">0</span></div>
+      <div class="pill">Q <span class="v" id="q-num">1</span>/10</div>
+      <div class="pill lv">❤️ <span class="v" id="lives-display">5</span></div>
+      <div class="pill en" id="en-pill">🛸 <span class="v" id="en-pill-val">0</span> ⚡</div>
+    </div>
+    <div class="ebar-wrap">
+      <div class="ebar-lbl">⚡ Energy</div>
+      <div class="ebar-bg"><div class="ebar-fill" id="ebar" style="width:0%"></div></div>
+      <div class="ebar-n" id="ebar-n">0</div>
+    </div>
+    <div class="qcard">
+      <div class="qlbl">What is the answer?</div>
+      <div class="qtext" id="qtext"></div>
+    </div>
+    <div class="choices" id="choices"></div>
+    <div class="streak" id="streak">🔥 Streak: <span id="streak-n">0</span>!</div>
+  </div>
+
+  <!-- SHOOTER -->
+  <div class="screen" id="screen-shooter">
+    <div class="sh-hdr">
+      <button class="back-btn" id="back-btn">← Back</button>
+      <div class="sh-title">🛸 ALIEN ATTACK</div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="sh-ebar-bg"><div class="sh-ebar-fill" id="sh-ebar" style="width:0%"></div></div>
+        <div class="sh-en-n" id="sh-en-n">0 ⚡</div>
+      </div>
+    </div>
+    <div class="hp-wrap">
+      <div class="hp-lbl">🛡️ Ship Hull</div>
+      <div class="hp-bg"><div class="hp-fill" id="hp-fill" style="width:100%"></div></div>
+      <div class="hp-n" id="hp-n">100%</div>
+    </div>
+    <canvas id="shooter-canvas" height="310" touch-action="none" style="touch-action:none;"></canvas>
+    <div class="fire-row">
+      <button class="fire-btn" id="fire-btn" disabled>
+        🔥 FIRE LASER!
+        <small>Tap to aim · 1 ⚡</small>
+      </button>
+      <button class="peace-btn" id="peace-btn" title="Toggle peaceful mode">
+        🕊️
+        <small>Peaceful</small>
+      </button>
+    </div>
+    <button class="mega-btn" id="mega-btn">
+      ☄️ MEGA INVASION
+      <small>All aliens fire at once! (5 ⚡)</small>
+    </button>
+    <div class="sh-stats">Aliens blasted: <span id="kills">0</span></div>
+  </div>
+
+  <!-- QUIZ GATE -->
+  <div class="screen" id="screen-quiz">
+    <div class="qgate-card">
+      <div class="qgate-icon">⏰</div>
+      <div class="qgate-title">COMMANDER NEEDED!</div>
+      <div class="qgate-sub">You've been in the battle zone for 5 minutes.<br>Answer these questions to return to duty!</div>
+      <div class="qgate-progress">
+        <div class="qgate-prog-row">
+          <span>🌱 Easy</span>
+          <div class="qgate-bar-bg"><div class="qgate-bar-fill easy" id="qg-easy-bar" style="width:0%"></div></div>
+          <span class="qgate-count" id="qg-easy-n">0/5</span>
+        </div>
+        <div class="qgate-prog-row">
+          <span>⚡ Medium</span>
+          <div class="qgate-bar-bg"><div class="qgate-bar-fill med" id="qg-med-bar" style="width:0%"></div></div>
+          <span class="qgate-count" id="qg-med-n">0/5</span>
+        </div>
+        <div class="qgate-prog-row">
+          <span>🔥 Hard</span>
+          <div class="qgate-bar-bg"><div class="qgate-bar-fill hard" id="qg-hard-bar" style="width:0%"></div></div>
+          <span class="qgate-count" id="qg-hard-n">0/2</span>
+        </div>
+      </div>
+      <div class="qgate-qcard">
+        <div class="qlbl" id="qg-diff-lbl">EASY QUESTION</div>
+        <div class="qtext" id="qg-qtext"></div>
+      </div>
+      <div class="choices" id="qg-choices"></div>
+      <div class="qgate-feedback" id="qg-feedback"></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="screen-result">
+    <div class="rcard">
+      <span class="remoji" id="remoji">🎉</span>
+      <div class="rtitle" id="rtitle">Blast Off!</div>
+      <div class="rsub" id="rsub">Mission complete.</div>
+      <div class="rstats" style="grid-template-columns:repeat(2,1fr);">
+        <div class="rstat sc"><div class="lbl">Score</div><div class="num" id="rscore">0</div></div>
+        <div class="rstat ac"><div class="lbl">Accuracy</div><div class="num" id="racc">0%</div></div>
+        <div class="rstat st"><div class="lbl">Best Streak</div><div class="num" id="rstreak">0</div></div>
+        <div class="rstat" style="background:var(--surf2);border-radius:11px;padding:13px 7px;"><div class="lbl">Incorrect</div><div class="num" id="rincorrect" style="color:var(--r);">0</div></div>
+      </div>
+      <div class="newbest" id="newbest">🏆 New High Score!</div>
+      <button class="btn btn-p" id="again-btn">Play Again</button>
+      <button class="btn btn-sh" id="result-sh-btn">🛸 Blast Aliens!</button>
+      <button class="btn btn-s" id="home-btn">← Change Mode</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="combo" id="combo"></div>
+<div class="egain" id="egain">+1 ⚡</div>
+
+<div id="ibanner">
+  <span style="font-size:26px">🚀</span>
+  <div class="bt"><strong>Add to Home Screen</strong><span>Play offline, anytime!</span></div>
+  <button id="iyes">Install</button>
+  <button id="ino">✕</button>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+// Safe storage
+const store = (function(){
+  try{ localStorage.setItem('_t','1'); localStorage.removeItem('_t'); return localStorage; }
+  catch(e){ const m={}; return {getItem:function(k){return m[k]||null;},setItem:function(k,v){m[k]=v;}}; }
+})();
+
+// ── PLAYER SYSTEM ──
+var currentPlayer = null;
+
+function getAllPlayers(){
+  try { return JSON.parse(store.getItem('players')||'[]'); } catch(e){ return []; }
+}
+function savePlayers(players){
+  store.setItem('players', JSON.stringify(players));
+}
+function getPlayer(name){
+  var all=getAllPlayers();
+  for(var i=0;i<all.length;i++) if(all[i].name===name) return all[i];
+  return null;
+}
+function saveCurrentPlayer(){
+  if(!currentPlayer) return;
+  var all=getAllPlayers();
+  var found=false;
+  for(var i=0;i<all.length;i++){
+    if(all[i].name===currentPlayer.name){
+      all[i]=currentPlayer; found=true; break;
+    }
+  }
+  if(!found) all.push(currentPlayer);
+  savePlayers(all);
+}
+function loadPlayerScreen(){
+  var all=getAllPlayers();
+  var list=document.getElementById('player-list');
+  list.innerHTML='';
+  if(all.length===0){
+    var empty=document.createElement('div');
+    empty.style.cssText='text-align:center;color:var(--dim);font-size:13px;padding:10px 0;';
+    empty.textContent='No saved players yet — enter your name below!';
+    list.appendChild(empty);
+  } else {
+    var lbl=document.createElement('div');
+    lbl.className='player-new-lbl';
+    lbl.style.marginBottom='4px';
+    lbl.textContent='Tap to continue as:';
+    list.appendChild(lbl);
+    all.forEach(function(p){
+      var el=document.createElement('div');
+      el.className='player-entry';
+      el.innerHTML='<div><div class="pname">'+escHtml(p.name)+'</div>'
+        +'<div class="pstats">⚡ <span>'+p.energy+'</span> energy &nbsp;·&nbsp; 👾 <span>'+p.alienKills+'</span> aliens blasted</div></div>'
+        +'<span style="font-size:20px;color:var(--p);">›</span>';
+      el.addEventListener('click',function(){
+        selectPlayer(p.name);
+      });
+      list.appendChild(el);
+    });
+    var divider=document.createElement('div');
+    divider.className='player-new-lbl';
+    divider.style.cssText='margin-top:4px;margin-bottom:0;';
+    divider.textContent='— or create new —';
+    list.appendChild(divider);
+  }
+  show('player');
+}
+function escHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function selectPlayer(name){
+  var p=getPlayer(name);
+  if(!p) p={name:name, energy:0, alienKills:0};
+  currentPlayer=p;
+  energy=p.energy;
+  alienKills=p.alienKills;
+  // Save immediately so new players are persisted right away
+  saveCurrentPlayer();
+  store.setItem('lastPlayer', name);
+  document.getElementById('current-player-name').textContent=p.name;
+  document.getElementById('player-input').value='';
+  refreshEnergy();
+  refreshHomeBar();
+  show('home');
+}
+
+function refreshHomeBar(){
+  if(!currentPlayer) return;
+  document.getElementById('home-player-name').textContent=currentPlayer.name;
+  document.getElementById('home-energy').textContent=energy;
+  document.getElementById('home-kills').textContent=alienKills;
+}
+function saveAndQuit(){
+  if(!currentPlayer) return;
+  currentPlayer.energy=energy;
+  currentPlayer.alienKills=alienKills;
+  saveCurrentPlayer();
+  store.setItem('lastPlayer', currentPlayer.name);
+}
+
+// Player screen events
+document.getElementById('player-go-btn').addEventListener('click',function(){
+  var name=document.getElementById('player-input').value.trim();
+  if(!name) return;
+  selectPlayer(name);
+});
+document.getElementById('player-input').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){
+    var name=document.getElementById('player-input').value.trim();
+    if(name) selectPlayer(name);
+  }
+});
+document.getElementById('switch-player-btn').addEventListener('click',function(){
+  saveAndQuit();
+  loadPlayerScreen();
+});
+
+// Rename
+document.getElementById('rename-btn').addEventListener('click',function(){
+  var modal=document.getElementById('rename-modal');
+  document.getElementById('rename-input').value=currentPlayer?currentPlayer.name:'';
+  modal.style.display='flex';
+  setTimeout(function(){ document.getElementById('rename-input').focus(); },50);
+});
+document.getElementById('rename-cancel').addEventListener('click',function(){
+  document.getElementById('rename-modal').style.display='none';
+});
+document.getElementById('rename-save').addEventListener('click',function(){
+  var newName=document.getElementById('rename-input').value.trim();
+  if(!newName||!currentPlayer) return;
+  // Remove old entry, save with new name
+  var all=getAllPlayers();
+  var oldName=currentPlayer.name;
+  for(var i=0;i<all.length;i++){
+    if(all[i].name===oldName){ all.splice(i,1); break; }
+  }
+  currentPlayer.name=newName;
+  all.push(currentPlayer);
+  savePlayers(all);
+  store.setItem('lastPlayer', newName);
+  document.getElementById('rename-modal').style.display='none';
+  document.getElementById('current-player-name').textContent=newName;
+  refreshHomeBar();
+});
+document.getElementById('rename-input').addEventListener('keydown',function(e){
+  if(e.key==='Enter') document.getElementById('rename-save').click();
+  if(e.key==='Escape') document.getElementById('rename-modal').style.display='none';
+});
+// Close modal on backdrop click
+document.getElementById('rename-modal').addEventListener('click',function(e){
+  if(e.target===this) this.style.display='none';
+});
+
+// Save on page hide / unload
+function saveAll(){
+  saveAndQuit();
+  // Also persist shooter timer so it keeps counting even when app is closed
+  if(shooterStartTime){
+    store.setItem('shooterStartTime', String(shooterStartTime));
+  }
+}
+window.addEventListener('pagehide', saveAll);
+window.addEventListener('beforeunload', saveAll);
+window.addEventListener('visibilitychange', function(){
+  if(document.visibilityState==='hidden') saveAll();
+});
+
+// ── Stars ──
+// Stars
+(function(){
+  var c=document.getElementById('stars');
+  for(var i=0;i<80;i++){
+    var s=document.createElement('div'); s.className='star';
+    var sz=Math.random()*2.5+0.5;
+    s.style.cssText='width:'+sz+'px;height:'+sz+'px;top:'+(Math.random()*100)+'%;left:'+(Math.random()*100)+'%;--d:'+(2+Math.random()*4)+'s;--dl:'+(Math.random()*4)+'s';
+    c.appendChild(s);
+  }
+})();
+
+// ── STATE ──
+var mode=null, diff='easy', score=0, lives=5, qNum=0;
+var streak=0, bestStreak=0, correct=0, incorrect=0, answered=false;
+var firstAttempt=true; // tracks if current question is on first try
+var energy=0, alienKills=0;
+var MAX_ENERGY=Infinity, TOTAL_Q=10;
+
+var DIFF={
+  easy:  {range:[1,10],  mulMax:5,  },
+  medium:{range:[1,100], mulMax:12, },
+  hard:  {range:[1,1000],mulMax:25, }
+};
+
+// ── SCREENS ──
+function show(id){
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+// ── STORAGE ──
+function storeKey(){ return 'hs_'+mode+'_'+diff; }
+function getBest(){ return parseInt(store.getItem(storeKey())||'0'); }
+function setBest(n){ if(n>getBest()) store.setItem(storeKey(),n); }
+
+// ── ENERGY ──
+function addEnergy(n){
+  energy=Math.min(MAX_ENERGY,energy+n);
+  refreshEnergy();
+  var el=document.getElementById('egain');
+  el.textContent='+'+n+' ⚡';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  // Save energy immediately so it's never lost
+  if(currentPlayer){ currentPlayer.energy=energy; saveCurrentPlayer(); }
+}
+function spendEnergy(n){
+  energy=Math.max(0,energy-n);
+  refreshEnergy();
+  if(currentPlayer){ currentPlayer.energy=energy; saveCurrentPlayer(); }
+}
+function refreshEnergy(){
+  var pct=Math.min(100, energy>0 ? Math.min(100, (energy/50)*100) : 0);
+  document.getElementById('ebar').style.width=pct+'%';
+  document.getElementById('ebar-n').textContent=energy;
+  document.getElementById('en-pill-val').textContent=energy;
+  document.getElementById('sh-ebar').style.width=pct+'%';
+  document.getElementById('sh-en-n').textContent=energy+' ⚡';
+  document.getElementById('fire-btn').disabled=(energy<=0);
+  var rsb=document.getElementById('result-sh-btn');
+  rsb.textContent=energy>0?'🛸 Blast Aliens! ('+energy+' ⚡)':'🛸 No Energy — Play More!';
+  var he=document.getElementById('home-energy');
+  if(he) he.textContent=energy;
+  updateMegaBtn();
+}
+
+// ── HOME ──
+document.querySelectorAll('.mode-card').forEach(function(c){
+  c.addEventListener('click',function(){ mode=c.dataset.mode; startGame(); });
+});
+document.querySelectorAll('.diff-btn').forEach(function(b){
+  b.addEventListener('click',function(){
+    diff=b.dataset.diff;
+    document.querySelectorAll('.diff-btn').forEach(function(x){x.classList.remove('active');});
+    b.classList.add('active');
+  });
+});
+document.getElementById('en-pill').addEventListener('click',function(){
+  if(energy>0) openShooter('game');
+});
+
+// ── QUESTION ──
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+function genQ(){
+  var cfg=DIFF[diff], lo=cfg.range[0], hi=cfg.range[1];
+  var a,b,answer,op;
+  if(mode==='add'){
+    a=rand(lo,hi); b=rand(lo,hi); answer=a+b; op='+';
+  } else if(mode==='sub'){
+    a=rand(lo,hi); b=rand(lo,a); answer=a-b; op='−';
+  } else if(mode==='mul'){
+    a=rand(1,cfg.mulMax); b=rand(1,cfg.mulMax); answer=a*b; op='×';
+  } else {
+    var dmax=diff==='easy'?5:diff==='medium'?12:25;
+    var qmin=diff==='easy'?2:diff==='medium'?10:100;
+    var qmax=diff==='easy'?10:diff==='medium'?99:999;
+    b=rand(2,dmax); answer=rand(qmin,qmax); a=b*answer; op='÷';
+  }
+  return {a:a,b:b,op:op,answer:answer};
+}
+
+function genChoices(answer){
+  var set=[answer];
+  var spread=answer>=100?Math.max(10,Math.round(answer*0.2)):answer>=10?8:5;
+  var tries=0;
+  while(set.length<4&&tries<200){
+    tries++;
+    var v=answer+Math.floor(Math.random()*spread*2)-spread;
+    if(v>0&&set.indexOf(v)===-1) set.push(v);
+  }
+  return set.sort(function(){return Math.random()-.5;});
+}
+
+var currentAnswer=0;
+function loadQ(){
+  if(qNum>=TOTAL_Q||lives<=0){ endGame(); return; }
+  answered=false; firstAttempt=true; qNum++;
+  document.getElementById('q-num').textContent=qNum;
+
+  var q=genQ(); currentAnswer=q.answer;
+
+  // Build question display with DOM — no innerHTML with tags
+  var qt=document.getElementById('qtext');
+  qt.innerHTML='';
+  function sp(txt,cls){
+    var s=document.createElement('span');
+    if(cls) s.className=cls;
+    s.textContent=txt;
+    return s;
+  }
+  var aStr=(mode==='div')?q.a.toLocaleString():String(q.a);
+  qt.appendChild(sp(aStr));
+  qt.appendChild(sp(q.op,'op'));
+  qt.appendChild(sp(String(q.b)));
+  qt.appendChild(sp('=','eq'));
+  qt.appendChild(sp('?','blank'));
+
+  var el=document.getElementById('choices'); el.innerHTML='';
+  genChoices(q.answer).forEach(function(c){
+    var btn=document.createElement('button'); btn.className='cbtn';
+    btn.textContent=c;
+    btn.addEventListener('click',function(){ handleAnswer(btn,c); });
+    el.appendChild(btn);
+  });
+  updateStreak();
+}
+
+function handleAnswer(btn,val){
+  if(answered) return;
+  if(val===currentAnswer){
+    answered=true;
+    btn.classList.add('ok');
+    correct++;
+    streak++;
+    if(streak>bestStreak) bestStreak=streak;
+    score+=10+(streak>1?streak*2:0);
+    document.getElementById('score-display').textContent=score;
+    var energyGain=diff==="hard"?3:diff==="medium"?2:1;
+    addEnergy(energyGain);
+    if(streak>=3) showCombo(streak);
+    updateStreak();
+    setTimeout(function(){ if(lives<=0||qNum>=TOTAL_Q) endGame(); else loadQ(); },700);
+  } else {
+    btn.classList.add('no');
+    btn.disabled=true;
+    // Only count as wrong + lose life on the FIRST wrong attempt
+    if(firstAttempt){
+      firstAttempt=false;
+      incorrect++;
+      streak=0; lives--;
+      document.getElementById('lives-display').textContent=lives;
+      updateStreak();
+      if(lives<=0){
+        answered=true;
+        document.querySelectorAll('.cbtn').forEach(function(b){
+          if(Number(b.textContent)===currentAnswer) b.classList.add('ok');
+        });
+        setTimeout(endGame, 900);
+      }
+    }
+    // Leave other buttons enabled so player can try again
+  }
+}
+
+function updateStreak(){
+  document.getElementById('streak-n').textContent=streak;
+  document.getElementById('streak').classList.toggle('show',streak>=2);
+}
+
+function showCombo(n){
+  var el=document.getElementById('combo');
+  var msgs={3:'🔥 HOT!',4:'⚡ ZAP!',5:'💥 BOOM!',6:'🌟 STAR!',7:'🚀 WARP!',8:'👑 KING!'};
+  el.textContent=msgs[Math.min(n,8)]||'🔥 x'+n;
+  el.style.color=n>=5?'#f7c948':'#a855f7';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+
+function startGame(){
+  score=0; lives=5; qNum=0; streak=0; bestStreak=0; correct=0; incorrect=0;
+  // energy persists between games for the same player — don't reset
+  document.getElementById('score-display').textContent=0;
+  document.getElementById('lives-display').textContent=5;
+  document.getElementById('best-display').textContent=getBest();
+  refreshEnergy(); show('game'); loadQ();
+}
+
+function endGame(){
+  var acc=Math.round((correct/TOTAL_Q)*100);
+  document.getElementById('rscore').textContent=score;
+  document.getElementById('racc').textContent=acc+'%';
+  document.getElementById('rstreak').textContent=bestStreak;
+  document.getElementById('rincorrect').textContent=incorrect;
+  if(score>getBest()){ setBest(score); document.getElementById('newbest').classList.add('show'); }
+  else document.getElementById('newbest').classList.remove('show');
+  var emoji,title,sub;
+  if(acc===100){emoji='🏆';title='PERFECT!';sub='Flawless mission, commander!';}
+  else if(acc>=80){emoji='🚀';title='Blast Off!';sub='Outstanding performance!';}
+  else if(acc>=60){emoji='⭐';title='Good Job!';sub='Keep training, cadet!';}
+  else{emoji='🛸';title='Try Again';sub='The stars await your return!';}
+  document.getElementById('remoji').textContent=emoji;
+  document.getElementById('rtitle').textContent=title;
+  document.getElementById('rsub').textContent=sub;
+  refreshEnergy(); saveAndQuit(); show('result');
+}
+
+document.getElementById('again-btn').addEventListener('click',startGame);
+document.getElementById('home-btn').addEventListener('click',function(){ saveAndQuit(); loadPlayerScreen(); });
+document.getElementById('result-sh-btn').addEventListener('click',function(){ if(energy>0) openShooter('result'); });
+
+// ── SHOOTER ──
+var aliens=[], lasers=[], alienBullets=[], explosions=[];
+var animId=null, shooterFrom='game';
+var shipX=180, isDragging=false, dragOffsetX=0, dragMoved=false, dragTouchId=null;
+var shipHP=100, maxHP=100;
+var shooterOver=false;
+var megaInvasion=false;
+var peacefulMode=false;
+var shooterTimeLimit=5*60*1000; // 5 minutes in ms
+var shooterStartTime=null, shooterTimerInterval=null;
+var quizGateActive=false;
+var qgProgress={easy:0,med:0,hard:0};
+var qgNeeded={easy:5,med:5,hard:2};
+var qgCurrentDiff=null, qgCurrentAnswer=0, qgAnswered=false;
+var EMOJIS=['👾','🛸','👽','🤖','🦑'];
+var COLORS=['#ff6b6b','#a855f7','#4ecdc4','#f7c948','#ff9f43'];
+
+function canvasCoords(clientX){
+  var cv=document.getElementById('shooter-canvas');
+  var r=cv.getBoundingClientRect();
+  return (clientX-r.left)*(cv.width/r.width);
+}
+function nearShip(cx){ return Math.abs(cx-shipX)<42; }
+
+function openShooter(from){
+  shooterFrom=from;
+  if(animId){ cancelAnimationFrame(animId); animId=null; }
+  show('shooter');
+  var cv=document.getElementById('shooter-canvas');
+  var W=cv.offsetWidth; if(W<10) W=360;
+  cv.width=W; cv.height=310;
+  shipX=W/2;
+  shipHP=maxHP; shooterOver=false; megaInvasion=false; alienBullets=[]; isDragging=false; dragTouchId=null;
+  updatePeaceBtn();
+  if(aliens.length===0) spawnAliens(W);
+  document.getElementById('kills').textContent=alienKills;
+  refreshEnergy(); refreshHP(); updateMegaBtn();
+  // Start 5-minute timer
+  if(!quizGateActive){
+    // Restore saved start time if it exists, so leaving and coming back counts time
+    var saved=store.getItem('shooterStartTime');
+    if(saved){
+      shooterStartTime=parseInt(saved);
+      // If already expired while away, go straight to quiz gate
+      if(Date.now()-shooterStartTime>=shooterTimeLimit){
+        store.removeItem('shooterStartTime');
+        startQuizGate();
+        return;
+      }
+    } else {
+      shooterStartTime=Date.now();
+      store.setItem('shooterStartTime', shooterStartTime);
+    }
+    if(shooterTimerInterval) clearInterval(shooterTimerInterval);
+    shooterTimerInterval=setInterval(function(){
+      if(!document.getElementById('screen-shooter').classList.contains('active')){
+        clearInterval(shooterTimerInterval); shooterTimerInterval=null; return;
+      }
+      if(Date.now()-shooterStartTime>=shooterTimeLimit){
+        clearInterval(shooterTimerInterval); shooterTimerInterval=null;
+        store.removeItem('shooterStartTime');
+        if(animId){ cancelAnimationFrame(animId); animId=null; }
+        startQuizGate();
+      }
+    },5000); // check every 5s
+  }
+  animId=requestAnimationFrame(shooterLoop);
+}
+
+function refreshHP(){
+  var pct=Math.max(0,(shipHP/maxHP)*100);
+  var fill=document.getElementById('hp-fill');
+  fill.style.width=pct+'%';
+  fill.className='hp-fill'+(pct<=30?' crit':pct<=60?' warn':'');
+  var hn=document.getElementById('hp-n');
+  hn.textContent=Math.round(pct)+'%';
+  hn.style.color=pct<=30?'#ff6b6b':pct<=60?'#f7c948':'#4ecdc4';
+}
+
+function updateMegaBtn(){
+  var btn=document.getElementById('mega-btn');
+  if(!btn) return;
+  btn.disabled=(energy<5||shooterOver);
+  btn.classList.toggle('active-invasion', megaInvasion);
+  btn.textContent='';
+  var main=document.createElement('span');
+  main.textContent=megaInvasion?'☄️ INVASION ACTIVE!':'☄️ MEGA INVASION';
+  btn.appendChild(main);
+  var sm=document.createElement('small');
+  sm.textContent=megaInvasion?'All aliens shooting! Dodge!':'All aliens fire at once! (5 ⚡)';
+  btn.appendChild(sm);
+}
+
+function takeDamage(dmg){
+  if(shooterOver) return;
+  shipHP-=dmg;
+  refreshHP();
+  // Flash red
+  var fl=document.getElementById('ship-hit');
+  fl.classList.remove('flash'); void fl.offsetWidth; fl.classList.add('flash');
+  if(shipHP<=0){
+    shipHP=0; shooterOver=true; refreshHP();
+    // Show destroyed message on canvas after a beat
+    setTimeout(function(){
+      var cv=document.getElementById('shooter-canvas');
+      if(!cv) return;
+      var ctx=cv.getContext('2d');
+      ctx.save();
+      ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.fillStyle='#ff6b6b'; ctx.font='bold 22px Orbitron,monospace';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('SHIP DESTROYED!',cv.width/2,cv.height/2-18);
+      ctx.fillStyle='#f0eaff'; ctx.font='14px DM Sans,sans-serif';
+      ctx.fillText('Answer more questions to repair',cv.width/2,cv.height/2+14);
+      ctx.restore();
+      if(animId){ cancelAnimationFrame(animId); animId=null; }
+    },200);
+  }
+}
+
+function spawnAliens(W){
+  aliens=[];
+  var rows=2, cols=4;
+  for(var r=0;r<rows;r++){
+    for(var c=0;c<cols;c++){
+      var isShooter=Math.random()<0.45; // ~45% of aliens shoot back
+      aliens.push({
+        x:50+c*((W-100)/(cols-1)),
+        y:45+r*62,
+        vx:(Math.random()>.5?1:-1)*(0.5+Math.random()*0.4),
+        vy:0.2,
+        emoji:EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
+        color:COLORS[Math.floor(Math.random()*COLORS.length)],
+        size:28+Math.random()*8,
+        wobble:Math.random()*Math.PI*2,
+        isShooter:isShooter,
+        shootCooldown:Math.random()*220+80 // frames until next shot
+      });
+    }
+  }
+}
+
+function shooterLoop(){
+  var cv=document.getElementById('shooter-canvas');
+  if(!cv||!document.getElementById('screen-shooter').classList.contains('active')) return;
+  if(shooterOver) return;
+  var ctx=cv.getContext('2d');
+  var W=cv.width, H=cv.height;
+
+  // Background
+  ctx.fillStyle='#08041a';
+  ctx.fillRect(0,0,W,H);
+  // Grid
+  ctx.strokeStyle='rgba(168,85,247,0.05)'; ctx.lineWidth=1;
+  for(var gx=0;gx<W;gx+=40){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke(); }
+  for(var gy=0;gy<H;gy+=40){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke(); }
+
+  var sy=H-28;
+
+  // Danger line
+  ctx.strokeStyle='rgba(255,107,107,0.12)'; ctx.lineWidth=1;
+  ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(0,sy-32); ctx.lineTo(W,sy-32); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── Aliens ──
+  for(var i=aliens.length-1;i>=0;i--){
+    var a=aliens[i];
+    a.wobble+=0.04;
+    a.x+=a.vx;
+    a.y+=a.vy;
+    if(a.x<a.size||a.x>W-a.size) a.vx*=-1;
+    var proximity=(sy-32-a.y)/(sy-32);
+    if(proximity<0) proximity=0;
+    a.vy=0.2+0.55*(1-proximity);
+    if(a.y>sy-20){
+      a.y=30+Math.random()*35;
+      a.x=50+Math.random()*(W-100);
+      a.vy=0.2;
+    }
+
+    // Shooter aliens fire at the ship
+    if(!peacefulMode && (a.isShooter||megaInvasion)){
+      a.shootCooldown--;
+      if(a.shootCooldown<=0){
+        a.shootCooldown=Math.random()*180+80;
+        // Aim toward ship with slight random spread
+        var spread=(Math.random()-0.5)*30;
+        // Calculate direction toward ship at the moment of firing
+        var bspeed=3.5+Math.random()*1.5;
+        var tdx=(shipX+spread)-a.x;
+        var tdy=sy-a.y;
+        var dist=Math.sqrt(tdx*tdx+tdy*tdy)||1;
+        alienBullets.push({
+          x:a.x, y:a.y+a.size*0.5,
+          vx:(tdx/dist)*bspeed,
+          vy:(tdy/dist)*bspeed,
+          color:a.color,
+          size:5
+        });
+      }
+      // Draw gun indicator (small dot under shooter aliens)
+      ctx.save();
+      ctx.fillStyle=a.color; ctx.shadowColor=a.color; ctx.shadowBlur=8;
+      ctx.beginPath(); ctx.arc(a.x,a.y+a.size*0.55,3.5,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.shadowColor=a.color; ctx.shadowBlur=16;
+    ctx.font=a.size+'px serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(a.emoji,a.x,a.y);
+    ctx.restore();
+  }
+
+  // ── Alien bullets ──
+  for(var bi=alienBullets.length-1;bi>=0;bi--){
+    var b=alienBullets[bi];
+    b.x+=b.vx;
+    b.y+=b.vy;
+    if(b.y>H+20||b.x<-20||b.x>W+20){ alienBullets.splice(bi,1); continue; }
+
+    // Draw alien bullet — pulsing orb
+    ctx.save();
+    ctx.shadowColor=b.color; ctx.shadowBlur=14;
+    ctx.fillStyle=b.color;
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.size,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.7)';
+    ctx.beginPath(); ctx.arc(b.x-1.5,b.y-1.5,b.size*0.4,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    // Hit ship
+    if(b.y>sy-30&&Math.abs(b.x-shipX)<22){
+      alienBullets.splice(bi,1);
+      takeDamage(12);
+      // Bullet hit sparks
+      for(var sp=0;sp<6;sp++){
+        explosions.push({x:b.x,y:b.y,vx:(Math.random()-.5)*4,vy:(Math.random()-.5)*3,life:0.8,color:b.color,size:2+Math.random()*3});
+      }
+    }
+  }
+
+  // ── Player lasers ──
+  for(var li=lasers.length-1;li>=0;li--){
+    var l=lasers[li];
+    l.x+=l.vx||0;
+    l.y+=l.vy||-13;
+    if(l.y<-30){ lasers.splice(li,1); continue; }
+    ctx.save();
+    ctx.strokeStyle='#ff6b6b';
+    ctx.shadowColor='#ff6b6b'; ctx.shadowBlur=12;
+    ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(l.x,l.y+26); ctx.lineTo(l.x,l.y); ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(l.x,l.y+10); ctx.lineTo(l.x,l.y); ctx.stroke();
+    ctx.restore();
+    // Hit alien
+    for(var ai=aliens.length-1;ai>=0;ai--){
+      var al=aliens[ai];
+      var ddx=l.x-al.x, ddy=l.y-al.y;
+      if(Math.sqrt(ddx*ddx+ddy*ddy)<al.size*0.85){
+        for(var p=0;p<12;p++){
+          explosions.push({x:al.x,y:al.y,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,life:1,color:al.color,size:3+Math.random()*5});
+        }
+        alienKills++; document.getElementById('kills').textContent=alienKills;
+        if(currentPlayer) currentPlayer.alienKills=alienKills;
+        lasers.splice(li,1); aliens.splice(ai,1);
+        (function(W2){
+          setTimeout(function(){
+            var isShooter=Math.random()<0.45;
+            aliens.push({
+              x:50+Math.random()*(W2-100), y:28+Math.random()*35,
+              vx:(Math.random()>.5?1:-1)*(0.5+Math.random()*0.6),
+              vy:0.2,
+              emoji:EMOJIS[Math.floor(Math.random()*EMOJIS.length)],
+              color:COLORS[Math.floor(Math.random()*COLORS.length)],
+              size:28+Math.random()*10, wobble:Math.random()*Math.PI*2,
+              isShooter:isShooter,
+              shootCooldown:Math.random()*200+80
+            });
+          },1400);
+        })(W);
+        break;
+      }
+    }
+  }
+
+  // ── Explosions ──
+  for(var ei=explosions.length-1;ei>=0;ei--){
+    var ex=explosions[ei];
+    ex.x+=ex.vx; ex.y+=ex.vy; ex.life-=0.06;
+    if(ex.life<=0){ explosions.splice(ei,1); continue; }
+    ctx.save();
+    ctx.globalAlpha=ex.life; ctx.fillStyle=ex.color;
+    ctx.shadowColor=ex.color; ctx.shadowBlur=7;
+    ctx.beginPath(); ctx.arc(ex.x,ex.y,ex.size*ex.life,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Ship ──
+  ctx.save();
+  ctx.shadowColor='#4ecdc4'; ctx.shadowBlur=22;
+  ctx.font='34px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('🚀',shipX,sy);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha=0.7;
+  var eg=ctx.createRadialGradient(shipX,sy+18,0,shipX,sy+18,14);
+  eg.addColorStop(0,'rgba(247,201,72,0.8)'); eg.addColorStop(1,'rgba(247,201,72,0)');
+  ctx.fillStyle=eg; ctx.beginPath(); ctx.arc(shipX,sy+18,14,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // Hint
+  ctx.save(); ctx.globalAlpha=0.22; ctx.fillStyle='#4ecdc4';
+  ctx.font='10px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('drag ship  ·  tap to fire  ·  dodge alien shots!',W/2,H-5);
+  ctx.restore();
+
+  animId=requestAnimationFrame(shooterLoop);
+}
+
+
+// Fire button — shoots straight up
+document.getElementById('fire-btn').addEventListener('click',function(){
+  if(energy<=0) return;
+  spendEnergy(1);
+  var cv=document.getElementById('shooter-canvas');
+  lasers.push({x:shipX, y:cv.height-54, vx:0, vy:-14});
+});
+
+
+// Mega invasion button
+
+document.getElementById('mega-btn').addEventListener('click',function(){
+  if(energy<5||shooterOver) return;
+  spendEnergy(5);
+  megaInvasion=true;
+  updateMegaBtn();
+  // Force all aliens to shoot immediately
+  for(var i=0;i<aliens.length;i++){
+    aliens[i].shootCooldown=0;
+  }
+  // Invasion lasts 8 seconds then returns to normal
+  setTimeout(function(){
+    megaInvasion=false;
+    updateMegaBtn();
+  },8000);
+});
+
+// Drag & tap — all on window, checked against canvas bounds
+// ── Input: drag ship + fire simultaneously ──
+// Each touch is handled independently:
+//   - touch near ship = drag that finger to move ship
+//   - touch anywhere else = fire immediately toward that point
+
+function getCanvasRect(){
+  return document.getElementById('shooter-canvas').getBoundingClientRect();
+}
+function isShooterActive(){
+  return document.getElementById('screen-shooter').classList.contains('active');
+}
+
+// Attach directly to canvas so we only get canvas touches, no button conflicts
+(function(){
+  var cv=document.getElementById('shooter-canvas');
+
+  function localX(clientX){
+    var r=cv.getBoundingClientRect();
+    return (clientX-r.left)*(cv.width/r.width);
+  }
+  function localY(clientY){
+    var r=cv.getBoundingClientRect();
+    return (clientY-r.top)*(cv.height/r.height);
+  }
+
+  cv.addEventListener('touchstart', function(e){
+    e.preventDefault();
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t=e.changedTouches[i];
+      var cx=localX(t.clientX);
+      var cy=localY(t.clientY);
+      if(dragTouchId===null && nearShip(cx)){
+        dragTouchId=t.identifier;
+        isDragging=true;
+        dragOffsetX=cx-shipX;
+        dragMoved=false;
+      } else {
+        if(energy>0 && !nearShip(cx)){
+          spendEnergy(1);
+          fireLaser(cx, cy);
+        }
+      }
+    }
+  },{passive:false});
+
+  cv.addEventListener('touchmove', function(e){
+    e.preventDefault();
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t=e.changedTouches[i];
+      if(t.identifier===dragTouchId){
+        var cx=localX(t.clientX);
+        var newX=Math.max(20,Math.min(cv.width-20,cx-dragOffsetX));
+        if(Math.abs(newX-shipX)>3) dragMoved=true;
+        shipX=newX;
+      }
+    }
+  },{passive:false});
+
+  cv.addEventListener('touchend', function(e){
+    e.preventDefault();
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t=e.changedTouches[i];
+      if(t.identifier===dragTouchId){
+        var wasMoved=dragMoved;
+        isDragging=false;
+        dragTouchId=null;
+        if(!wasMoved && energy>0){
+          var cx=localX(t.clientX);
+          var cy=localY(t.clientY);
+          if(!nearShip(cx)){
+            spendEnergy(1);
+            fireLaser(cx, cy);
+          }
+        }
+      }
+    }
+  },{passive:false});
+
+  cv.addEventListener('touchcancel', function(e){
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===dragTouchId){
+        isDragging=false; dragTouchId=null;
+      }
+    }
+  },{passive:false});
+
+})();
+
+// Mouse fallback for desktop
+window.addEventListener('mousedown',function(e){
+  if(!isShooterActive()||e.target.closest('button')) return;
+  var r=getCanvasRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return;
+  var cx=canvasCoords(e.clientX);
+  if(nearShip(cx)){ isDragging=true; dragOffsetX=cx-shipX; dragMoved=false; }
+});
+window.addEventListener('mousemove',function(e){
+  if(!isDragging) return;
+  var cv=document.getElementById('shooter-canvas');
+  var newX=Math.max(20,Math.min(cv.width-20,canvasCoords(e.clientX)-dragOffsetX));
+  if(Math.abs(newX-shipX)>3) dragMoved=true;
+  shipX=newX;
+});
+window.addEventListener('mouseup',function(e){
+  var wasDragging=isDragging, wasMoved=dragMoved;
+  isDragging=false;
+  if(!isShooterActive()||e.target.closest('button')) return;
+  if(wasDragging && wasMoved) return;
+  var r=getCanvasRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return;
+  if(energy<=0) return;
+  var cx=canvasCoords(e.clientX);
+  if(nearShip(cx)) return;
+  spendEnergy(1);
+  var cv=document.getElementById('shooter-canvas');
+  var r2=cv.getBoundingClientRect();
+  var cy=(e.clientY-r2.top)*(cv.height/r2.height);
+  fireLaser(cx, cy);
+});
+
+// Peaceful mode toggle
+function updatePeaceBtn(){
+  var btn=document.getElementById('peace-btn');
+  if(!btn) return;
+  btn.classList.toggle('active', peacefulMode);
+  btn.innerHTML=peacefulMode
+    ? '🕊️<small>Peaceful</small>'
+    : '👾<small>Peaceful</small>';
+}
+document.getElementById('peace-btn').addEventListener('click',function(){
+  peacefulMode=!peacefulMode;
+  if(peacefulMode){
+    alienBullets=[];
+    megaInvasion=false;
+    updateMegaBtn();
+  }
+  updatePeaceBtn();
+});
+
+document.getElementById('back-btn').addEventListener('click',function(){
+  if(animId){ cancelAnimationFrame(animId); animId=null; }
+  if(shooterTimerInterval){ clearInterval(shooterTimerInterval); shooterTimerInterval=null; }
+  // Save elapsed time so when they return, the clock continues from where it left off
+  if(shooterStartTime){
+    store.setItem('shooterStartTime', shooterStartTime);
+  }
+  shooterStartTime=null;
+  show(shooterFrom);
+});
+
+// ── QUIZ GATE ──
+function startQuizGate(){
+  quizGateActive=true;
+  qgProgress={easy:0,med:0,hard:0};
+  updateQGProgress();
+  loadQGQuestion();
+  show('quiz');
+}
+
+function updateQGProgress(){
+  var ep=(qgProgress.easy/qgNeeded.easy)*100;
+  var mp=(qgProgress.med/qgNeeded.med)*100;
+  var hp=(qgProgress.hard/qgNeeded.hard)*100;
+  document.getElementById('qg-easy-bar').style.width=ep+'%';
+  document.getElementById('qg-med-bar').style.width=mp+'%';
+  document.getElementById('qg-hard-bar').style.width=hp+'%';
+  document.getElementById('qg-easy-n').textContent=qgProgress.easy+'/'+qgNeeded.easy;
+  document.getElementById('qg-med-n').textContent=qgProgress.med+'/'+qgNeeded.med;
+  document.getElementById('qg-hard-n').textContent=qgProgress.hard+'/'+qgNeeded.hard;
+}
+
+function getQGDiff(){
+  if(qgProgress.easy<qgNeeded.easy) return 'easy';
+  if(qgProgress.med<qgNeeded.med) return 'medium';
+  if(qgProgress.hard<qgNeeded.hard) return 'hard';
+  return null;
+}
+
+function loadQGQuestion(){
+  qgCurrentDiff=getQGDiff();
+  if(!qgCurrentDiff){
+    // All done — let them back in!
+    quizGateActive=false;
+    shooterStartTime=null;
+    store.removeItem('shooterStartTime');
+    document.getElementById('qg-feedback').textContent='';
+    openShooter(shooterFrom);
+    return;
+  }
+  qgAnswered=false;
+  document.getElementById('qg-feedback').textContent='';
+
+  var labels={easy:'🌱 EASY QUESTION',medium:'⚡ MEDIUM QUESTION',hard:'🔥 HARD QUESTION'};
+  document.getElementById('qg-diff-lbl').textContent=labels[qgCurrentDiff];
+
+  // Generate a question for this difficulty
+  var savedDiff=diff;
+  diff=qgCurrentDiff;
+  var q=genQ();
+  qgCurrentAnswer=q.answer;
+  diff=savedDiff;
+
+  // Build question text
+  var qt=document.getElementById('qg-qtext');
+  qt.innerHTML='';
+  function sp(txt,cls){ var s=document.createElement('span'); if(cls) s.className=cls; s.textContent=txt; return s; }
+  qt.appendChild(sp(String(q.a)));
+  qt.appendChild(sp(q.op,'op'));
+  qt.appendChild(sp(String(q.b)));
+  qt.appendChild(sp('=','eq'));
+  qt.appendChild(sp('?','blank'));
+
+  // Build choices
+  var el=document.getElementById('qg-choices'); el.innerHTML='';
+  genChoices(q.answer).forEach(function(c){
+    var btn=document.createElement('button'); btn.className='cbtn';
+    btn.textContent=c;
+    btn.addEventListener('click',function(){ handleQGAnswer(btn,c); });
+    el.appendChild(btn);
+  });
+}
+
+function handleQGAnswer(btn,val){
+  if(qgAnswered) return; qgAnswered=true;
+  var fb=document.getElementById('qg-feedback');
+  if(val===qgCurrentAnswer){
+    btn.classList.add('ok');
+    qgProgress[qgCurrentDiff==='medium'?'med':qgCurrentDiff]++;
+    updateQGProgress();
+    fb.textContent='✅ Correct!'; fb.className='qgate-feedback ok';
+    setTimeout(loadQGQuestion, 700);
+  } else {
+    btn.classList.add('no');
+    document.querySelectorAll('#qg-choices .cbtn').forEach(function(b){
+      if(parseInt(b.textContent)===qgCurrentAnswer) b.classList.add('ok');
+    });
+    fb.textContent='❌ Wrong! Try this one again...'; fb.className='qgate-feedback no';
+    setTimeout(loadQGQuestion, 1100);
+  }
+}
+
+// ── PWA ──
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault(); deferredPrompt=e;
+  setTimeout(function(){ document.getElementById('ibanner').classList.add('show'); },3000);
+});
+document.getElementById('iyes').addEventListener('click',function(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(){ deferredPrompt=null; document.getElementById('ibanner').classList.remove('show'); });
+});
+document.getElementById('ino').addEventListener('click',function(){ document.getElementById('ibanner').classList.remove('show'); });
+window.addEventListener('appinstalled',function(){ document.getElementById('ibanner').classList.remove('show'); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+
+// Init: restore last player or show select screen
+var lastPlayerName = store.getItem('lastPlayer');
+if(lastPlayerName && getPlayer(lastPlayerName)){
+  selectPlayer(lastPlayerName);
+} else {
+  loadPlayerScreen();
+}
+
+}); // DOMContentLoaded
+</script>
+<div class="ship-hit" id="ship-hit"></div>
+</body>
+</html>
